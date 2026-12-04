@@ -31,40 +31,47 @@
     <section id="view-words" class="view" aria-labelledby="words-title" hidden>
       <div class="panel">
         <h1 id="words-title">My Words <span class="vi">Từ của tôi</span></h1>
-        <form id="add-form" class="add-form" autocomplete="off">
-          <label>English word or phrase
-            <input name="word" lang="en" required placeholder="e.g. opportunity" autocapitalize="none" spellcheck="false">
-          </label>
-          <label>Vietnamese meaning <span class="vi">(leave empty to auto-translate)</span>
+        <form id="add-form" class="add-form" autocomplete="off" aria-labelledby="words-title" novalidate>
+          <div class="field">
+            <label for="add-word">English word or phrase <span aria-hidden="true">*</span></label>
+            <input id="add-word" name="word" lang="en" required placeholder="e.g. opportunity"
+                   autocapitalize="none" autocorrect="off" spellcheck="false"
+                   aria-describedby="add-dup-notice">
+            <div id="add-dup-notice" class="dup-notice" hidden></div>
+          </div>
+          <div class="field">
+            <label for="add-vi">Vietnamese meaning <span class="vi">(leave empty to auto-translate)</span></label>
             <span class="input-row">
-              <input name="vi" lang="vi" placeholder="Nghĩa tiếng Việt">
+              <input id="add-vi" name="vi" lang="vi" placeholder="Nghĩa tiếng Việt">
               <button type="button" class="btn ghost" id="add-translate">Translate</button>
             </span>
-          </label>
-          <label>Example sentence <span class="vi">(optional)</span>
-            <input name="example" lang="en" placeholder="This is a great opportunity.">
-          </label>
-          <button class="btn primary" id="add-submit">＋ Add word</button>
+          </div>
+          <div class="field">
+            <label for="add-example">Example sentence <span class="vi">(optional)</span></label>
+            <input id="add-example" name="example" lang="en" placeholder="This is a great opportunity.">
+          </div>
+          <button type="submit" class="btn primary" id="add-submit">＋ Add word</button>
         </form>
       </div>
 
       <div class="panel">
-        <div class="list-tools">
-          <input type="search" id="word-search" placeholder="Search… · Tìm kiếm…" aria-label="Search words">
-          <select id="word-status" aria-label="Filter by status">
+        <search class="list-tools">
+          <input type="search" id="word-search" name="q" placeholder="Search… · Tìm kiếm…" aria-label="Search words"
+                 autocapitalize="none" autocorrect="off" spellcheck="false">
+          <select id="word-status" name="status" aria-label="Filter by status">
             <option value="">All statuses</option>
             <option value="new">New · Mới</option>
             <option value="learning">Learning · Đang học</option>
             <option value="mastered">Mastered · Đã thuộc</option>
           </select>
-          <select id="word-source" aria-label="Filter by source">
+          <select id="word-source" name="source" aria-label="Filter by source">
             <option value="">All sources</option>
             <option value="starter">Starter words</option>
             <option value="custom">Added by me</option>
             <option value="file">From files</option>
           </select>
           <button type="button" class="btn primary" id="study-filtered">Learn these →</button>
-        </div>
+        </search>
         <p class="muted" id="word-count"></p>
         <ul id="word-list" class="word-list"></ul>
       </div>
@@ -99,7 +106,10 @@
             <h2 id="doc-title"></h2>
             <p class="muted" id="doc-meta"></p>
           </div>
-          <button type="button" class="btn ghost" id="doc-close">Open another file</button>
+          <div class="row">
+            <button type="button" class="btn ghost small" id="doc-study-known" hidden></button>
+            <button type="button" class="btn ghost" id="doc-close">Open another file</button>
+          </div>
         </div>
         <p class="hint">👆 Click a word, or drag to select a phrase. <span class="vi">Nhấn vào một từ, hoặc kéo để chọn cụm từ.</span>
           <span class="legend"><span class="w known">underlined</span> = already in My Words</span></p>
@@ -108,11 +118,15 @@
 
       <div id="pick-bar" class="pick-bar" hidden>
         <div class="pick-text">
-          <b id="pick-word" lang="en"></b>
+          <div class="pick-head">
+            <b id="pick-word" lang="en"></b>
+            <span id="pick-existing" class="pick-badges" hidden></span>
+          </div>
           <span id="pick-vi" lang="vi"></span>
         </div>
         <div class="pick-actions">
           <button type="button" class="btn audio" id="pick-speak" aria-label="Listen">🔊</button>
+          <button type="button" class="btn ghost" id="pick-edit" hidden>✏️ Edit</button>
           <button type="button" class="btn ghost" id="pick-save">＋ Save</button>
           <button type="button" class="btn primary" id="pick-learn">Learn now →</button>
           <button type="button" class="icon-btn" id="pick-close" aria-label="Close">✕</button>
@@ -123,24 +137,42 @@
 
   <!-- Edit word dialog -->
   <dialog id="edit-dialog" aria-labelledby="edit-title">
-    <form method="dialog" id="edit-form" class="dialog-form" autocomplete="off">
+    <form method="dialog" id="edit-form" class="dialog-form" autocomplete="off" novalidate>
       <h1 id="edit-title">Edit word <span class="vi">Sửa từ</span></h1>
-      <label>English word or phrase <input name="word" required lang="en" spellcheck="false"></label>
-      <label>Vietnamese meaning <span class="vi">Nghĩa tiếng Việt</span>
+      <div class="field">
+        <label for="edit-word">English word or phrase <span aria-hidden="true">*</span></label>
+        <input id="edit-word" name="word" required lang="en" autocapitalize="none" autocorrect="off" spellcheck="false"
+               aria-describedby="edit-dup-notice">
+        <div id="edit-dup-notice" class="dup-notice" hidden></div>
+      </div>
+      <div class="field">
+        <label for="edit-vi">Vietnamese meaning <span class="vi">Nghĩa tiếng Việt</span></label>
         <span class="input-row">
-          <input name="vi" lang="vi" autofocus>
+          <input id="edit-vi" name="vi" lang="vi" autofocus>
           <button type="button" class="btn ghost" id="edit-translate">Auto</button>
         </span>
-      </label>
-      <label>More meanings <span class="vi">Nghĩa khác</span> <input name="alts" lang="vi"></label>
-      <div class="two">
-        <label>Part of speech <input name="pos"></label>
-        <label>Pronunciation (IPA) <input name="ipa"></label>
       </div>
-      <label>Example sentence <textarea name="example" rows="2" lang="en"></textarea></label>
+      <div class="field">
+        <label for="edit-alts">More meanings <span class="vi">Nghĩa khác</span></label>
+        <input id="edit-alts" name="alts" lang="vi">
+      </div>
+      <div class="two">
+        <div class="field">
+          <label for="edit-pos">Part of speech</label>
+          <input id="edit-pos" name="pos">
+        </div>
+        <div class="field">
+          <label for="edit-ipa">Pronunciation (IPA)</label>
+          <input id="edit-ipa" name="ipa">
+        </div>
+      </div>
+      <div class="field">
+        <label for="edit-example">Example sentence</label>
+        <textarea id="edit-example" name="example" rows="2" lang="en"></textarea>
+      </div>
       <div class="actions">
-        <button value="cancel" formnovalidate class="btn ghost">Cancel</button>
-        <button value="save" class="btn primary">Save</button>
+        <button type="submit" value="cancel" formnovalidate class="btn ghost">Cancel</button>
+        <button type="submit" value="save" class="btn primary">Save</button>
       </div>
     </form>
   </dialog>

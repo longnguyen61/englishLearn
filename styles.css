@@ -147,16 +147,26 @@ main {
 :focus-visible { outline: 3px solid var(--primary-2); outline-offset: 2px; }
 
 input, select, textarea {
-  font: inherit; color: var(--text);
+  font: inherit;
+  font-size: max(1rem, 1em);
+  color: var(--text);
   background: var(--bg);
   border: 1px solid var(--border); border-radius: 10px;
   padding: .6rem .75rem; width: 100%;
 }
 input:focus, select:focus, textarea:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 25%, transparent); }
+input:user-invalid, input[aria-invalid="true"], textarea:user-invalid, textarea[aria-invalid="true"] {
+  border-color: var(--bad);
+}
+input[aria-invalid="true"]:focus, input:user-invalid:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 25%, transparent);
+}
 input[type="checkbox"] { width: auto; accent-color: var(--primary); }
 input[type="range"] { padding: 0; accent-color: var(--primary); }
 
+.field { display: grid; gap: .35rem; }
 label { display: grid; gap: .35rem; font-weight: 500; font-size: .95rem; }
+.field > label { display: block; }
 label.check { display: flex; align-items: center; gap: .55rem; font-weight: 400; }
 .input-row { display: flex; gap: .5rem; align-items: center; }
 .input-row input { flex: 1; }
@@ -274,8 +284,21 @@ label.check { display: flex; align-items: center; gap: .55rem; font-weight: 400;
 .summary { text-align: center; }
 
 /* ---------- Words list ---------- */
-.add-form { display: grid; gap: .9rem; }
+.add-form { display: grid; gap: 1rem; }
 .add-form .btn { justify-self: start; }
+
+.dup-notice {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem;
+  margin-top: .2rem; padding: .65rem .85rem;
+  border-radius: 12px; border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: var(--warn-bg); color: var(--text); font-size: .92rem;
+}
+.dup-notice.bad {
+  border-color: color-mix(in srgb, var(--bad) 55%, var(--border));
+  background: var(--bad-bg); color: var(--bad);
+}
+.dup-text { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; min-width: 0; }
+.dup-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
 
 .list-tools { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: .6rem; }
 @media (max-width: 680px) { .list-tools { grid-template-columns: 1fr 1fr; } .list-tools input { grid-column: 1 / -1; } }
@@ -335,10 +358,12 @@ label.check { display: flex; align-items: center; gap: .55rem; font-weight: 400;
   box-shadow: 0 12px 40px rgb(20 16 60 / .25); padding: .8rem 1rem;
   animation: rise .2s ease;
 }
-.pick-text { flex: 1 1 220px; display: grid; min-width: 0; }
+.pick-text { flex: 1 1 220px; display: grid; gap: .15rem; min-width: 0; }
+.pick-head { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.pick-badges { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .35rem; font-size: .8rem; }
 .pick-text b { font-size: 1.2rem; overflow-wrap: anywhere; }
-.pick-text span { color: var(--primary); font-weight: 600; }
-.pick-text span.error { color: var(--bad); font-weight: 400; font-size: .9rem; }
+.pick-text > span { color: var(--primary); font-weight: 600; }
+.pick-text > span.error { color: var(--bad); font-weight: 400; font-size: .9rem; }
 .pick-actions { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
 
 /* ---------- Dialogs ---------- */

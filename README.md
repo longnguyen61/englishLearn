@@ -13,6 +13,9 @@ You need internet for translations, IPA/definitions, the font, and reading PDF/W
   3. After **5 wrong tries** you are sent back to learn the word again, then retest.
   4. Answer correctly in 3 sessions in a row (without running out of tries) → *Mastered*.
 - **Starter list** of ~100 common words and phrases, plus your own words (auto-translated, editable).
+- **Duplicate / already-added detection**:
+  - Adding or renaming a word detects existing entries (case-insensitive), prevents duplicates, shows the saved meaning and status, and offers quick **Learn** / **Edit** actions.
+  - Reading a document underlines both single words and multi-word phrases already in *My Words*, counts detected entries with a **Review detected** shortcut, and flags already-added selections in the bottom bar.
 - **Read tab**: load a `.txt`, `.pdf` or `.docx` file (or paste text). Click a word or drag to select a phrase,
   then **Learn now** (same Learn → Test rules, with the sentence from the document as the example) or **Save**.
 - Progress is saved in the browser (localStorage). Settings has backup **Export/Import** and **Reset progress**.

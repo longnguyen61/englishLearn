@@ -84,6 +84,7 @@
     words: loadWords(),
     session: null,
     doc: Store.load('doc', null),
+    detectedKnownIds: [],
     pick: null,
     editingId: null
   };
@@ -92,9 +93,10 @@
     if (!Store.save('words', state.words)) toast('Could not save progress (storage full?)', 'bad');
   };
   const saveSettings = () => Store.save('settings', state.settings);
-  const findWord = (text) => {
+  const findWord = (text, excludeId = null) => {
     const n = normalize(text);
-    return state.words.find((w) => normalize(w.word) === n);
+    if (!n) return undefined;
+    return state.words.find((w) => w.id !== excludeId && normalize(w.word) === n);
   };
   const byId = (id) => state.words.find((w) => w.id === id);
 
@@ -582,6 +584,7 @@
         if (confirm(`Delete “${w.word}”? · Xoá từ này?`)) {
           state.words = state.words.filter((x) => x.id !== w.id);
           saveWords();
+          if (addDupNotice.dataset.word === normalize(w.word)) clearAddNotice();
           renderWords();
           toast('Word deleted · Đã xoá');
         }
@@ -594,10 +597,88 @@
   });
 
   const addForm = $('#add-form');
+  const addWordInput = $('#add-word');
+  const addDupNotice = $('#add-dup-notice');
+
+  function clearAddNotice() {
+    addWordInput.removeAttribute('aria-invalid');
+    addWordInput.setCustomValidity('');
+    addDupNotice.hidden = true;
+    addDupNotice.innerHTML = '';
+    delete addDupNotice.dataset.word;
+  }
+
+  function showAddMissing() {
+    addWordInput.setAttribute('aria-invalid', 'true');
+    addWordInput.setCustomValidity('Please enter an English word or phrase.');
+    addDupNotice.dataset.word = '';
+    addDupNotice.className = 'dup-notice bad';
+    addDupNotice.hidden = false;
+    addDupNotice.innerHTML = '<div class="dup-text">⚠️ Please enter an English word or phrase. · Hãy nhập từ tiếng Anh.</div>';
+  }
+
+  function showAddDuplicate(existing) {
+    addWordInput.setAttribute('aria-invalid', 'true');
+    addWordInput.setCustomValidity(`“${existing.word}” is already in My Words.`);
+    addDupNotice.dataset.word = normalize(existing.word);
+    addDupNotice.className = 'dup-notice';
+    addDupNotice.hidden = false;
+    addDupNotice.innerHTML = `
+      <div class="dup-text">
+        <strong>⚠️ Already added · Đã có sẵn:</strong>
+        <span lang="en">“${esc(existing.word)}”</span>
+        ${existing.vi ? `— <span lang="vi">${esc(existing.vi)}</span>` : ''}
+        <span class="badge ${existing.status}">${STATUS[existing.status]}</span>
+        <span class="src">(${SOURCE[existing.source] || ''})</span>
+      </div>
+      <div class="dup-actions">
+        <button type="button" class="btn small primary" data-dup-act="study" data-id="${existing.id}">📖 Learn</button>
+        <button type="button" class="btn small ghost" data-dup-act="edit" data-id="${existing.id}">✏️ Edit existing</button>
+      </div>`;
+  }
+
+  addDupNotice.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-dup-act]');
+    if (!btn) return;
+    const w = byId(btn.dataset.id);
+    if (!w) { clearAddNotice(); return; }
+    if (btn.dataset.dupAct === 'study') {
+      clearAddNotice();
+      addForm.reset();
+      startSession([w.id], w.word);
+    } else if (btn.dataset.dupAct === 'edit') {
+      openEdit(w.id);
+    }
+  });
+
+  // Validate duplicate on blur (avoid premature warnings while typing); clear error state on input once resolved.
+  addWordInput.addEventListener('blur', () => {
+    const word = cleanPick(addWordInput.value);
+    if (!word) return;
+    const existing = findWord(word);
+    if (existing) showAddDuplicate(existing);
+  });
+
+  addWordInput.addEventListener('input', () => {
+    delete addForm.dataset.alts;
+    if (!addDupNotice.hidden) {
+      const current = normalize(addWordInput.value);
+      const flagged = addDupNotice.dataset.word;
+      if (!flagged ? Boolean(current) : current !== flagged) clearAddNotice();
+    }
+  });
+
   $('#add-translate').addEventListener('click', async (e) => {
-    const word = cleanPick(addForm.word.value);
-    if (!word) { addForm.word.focus(); return; }
-    e.currentTarget.disabled = true;
+    const word = cleanPick(addWordInput.value);
+    if (!word) { showAddMissing(); addWordInput.focus(); return; }
+    const existing = findWord(word);
+    if (existing) {
+      showAddDuplicate(existing);
+      toast(`“${existing.word}” is already in My Words · Đã có sẵn`, 'bad');
+      return;
+    }
+    const btn = e.currentTarget;
+    btn.disabled = true;
     try {
       const t = await translate(word);
       addForm.vi.value = t.text;
@@ -605,14 +686,26 @@
     } catch (err) {
       toast(err.message, 'bad');
     } finally {
-      e.currentTarget.disabled = false;
+      btn.disabled = false;
     }
   });
 
   addForm.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const word = cleanPick(addForm.word.value);
-    if (!word) return;
+    const word = cleanPick(addWordInput.value);
+    if (!word) {
+      showAddMissing();
+      addWordInput.focus();
+      return;
+    }
+    const existing = findWord(word);
+    if (existing) {
+      showAddDuplicate(existing);
+      addWordInput.focus();
+      toast(`“${existing.word}” is already in My Words · Từ này đã có sẵn`, 'bad');
+      return;
+    }
+    clearAddNotice();
     const submit = $('#add-submit');
     submit.disabled = true;
     try {
@@ -628,45 +721,99 @@
         }
       }
       const example = addForm.example.value.trim();
-      const existing = findWord(word);
-      if (existing) {
-        if (vi) existing.vi = vi;
-        if (alts) existing.alts = alts;
-        if (example) { existing.example = example; existing.exampleVi = ''; }
-        toast(`“${word}” was already in your list — updated.`);
-      } else {
-        state.words.push(makeWord({ word, vi, alts, example, source: 'custom' }));
-        toast(`Added “${word}” · Đã thêm`, 'ok');
-      }
+      state.words.push(makeWord({ word, vi, alts, example, source: 'custom' }));
+      toast(`Added “${word}” · Đã thêm`, 'ok');
       saveWords();
       addForm.reset();
       delete addForm.dataset.alts;
       renderWords();
-      addForm.word.focus();
+      addWordInput.focus();
     } finally {
       submit.disabled = false;
     }
   });
-  addForm.word.addEventListener('input', () => { delete addForm.dataset.alts; });
 
   /* =========================================================
      EDIT DIALOG
      ========================================================= */
   const editDialog = $('#edit-dialog');
   const editForm = $('#edit-form');
+  const editWordInput = $('#edit-word');
+  const editDupNotice = $('#edit-dup-notice');
+
+  function clearEditNotice() {
+    editWordInput.removeAttribute('aria-invalid');
+    editWordInput.setCustomValidity('');
+    editDupNotice.hidden = true;
+    editDupNotice.innerHTML = '';
+    delete editDupNotice.dataset.word;
+  }
+
+  function showEditDuplicate(dup) {
+    editWordInput.setAttribute('aria-invalid', 'true');
+    editWordInput.setCustomValidity(`“${dup.word}” is already in My Words.`);
+    editDupNotice.dataset.word = normalize(dup.word);
+    editDupNotice.className = 'dup-notice bad';
+    editDupNotice.hidden = false;
+    editDupNotice.innerHTML = `<div class="dup-text">⚠️ <strong>“${esc(dup.word)}”</strong> is already in My Words${dup.vi ? ` (${esc(dup.vi)})` : ''}. Choose a different word or cancel to edit that entry.</div>`;
+  }
+
+  function showEditMissing() {
+    editWordInput.setAttribute('aria-invalid', 'true');
+    editWordInput.setCustomValidity('Please enter an English word or phrase.');
+    editDupNotice.dataset.word = '';
+    editDupNotice.className = 'dup-notice bad';
+    editDupNotice.hidden = false;
+    editDupNotice.innerHTML = '<div class="dup-text">⚠️ Please enter an English word or phrase. · Hãy nhập từ tiếng Anh.</div>';
+  }
 
   function openEdit(id) {
     const w = byId(id);
     if (!w) return;
     state.editingId = id;
+    clearEditNotice();
     for (const k of ['word', 'vi', 'alts', 'pos', 'ipa', 'example']) editForm[k].value = w[k] || '';
     editDialog.showModal();
   }
 
-  $('#edit-translate').addEventListener('click', async (e) => {
-    const word = cleanPick(editForm.word.value);
+  editWordInput.addEventListener('blur', () => {
+    const word = cleanPick(editWordInput.value);
     if (!word) return;
-    e.currentTarget.disabled = true;
+    const dup = findWord(word, state.editingId);
+    if (dup) showEditDuplicate(dup);
+  });
+
+  editWordInput.addEventListener('input', () => {
+    if (!editDupNotice.hidden) {
+      const current = normalize(editWordInput.value);
+      const flagged = editDupNotice.dataset.word;
+      if (!flagged ? Boolean(current) : current !== flagged) clearEditNotice();
+    }
+  });
+
+  editForm.addEventListener('submit', (e) => {
+    if (e.submitter?.value === 'cancel') return;
+    const newWord = cleanPick(editWordInput.value);
+    if (!newWord) {
+      e.preventDefault();
+      showEditMissing();
+      editWordInput.focus();
+      return;
+    }
+    const dup = findWord(newWord, state.editingId);
+    if (dup) {
+      e.preventDefault();
+      showEditDuplicate(dup);
+      editWordInput.focus();
+      toast(`“${dup.word}” is already in your list.`, 'bad');
+    }
+  });
+
+  $('#edit-translate').addEventListener('click', async (e) => {
+    const word = cleanPick(editWordInput.value);
+    if (!word) { showEditMissing(); editWordInput.focus(); return; }
+    const btn = e.currentTarget;
+    btn.disabled = true;
     try {
       const t = await translate(word);
       editForm.vi.value = t.text;
@@ -674,7 +821,7 @@
     } catch (err) {
       toast(err.message, 'bad');
     } finally {
-      e.currentTarget.disabled = false;
+      btn.disabled = false;
     }
   });
 
@@ -683,11 +830,12 @@
     editDialog.returnValue = '';
     const w = byId(state.editingId);
     state.editingId = null;
+    clearEditNotice();
     if (action !== 'save' || !w) return;
-    const newWord = cleanPick(editForm.word.value);
+    const newWord = cleanPick(editWordInput.value);
     if (!newWord) return;
-    const dup = findWord(newWord);
-    if (dup && dup.id !== w.id) { toast(`“${newWord}” is already in your list.`, 'bad'); return; }
+    const dup = findWord(newWord, w.id);
+    if (dup) { toast(`“${newWord}” is already in your list.`, 'bad'); return; }
     if (normalize(newWord) !== normalize(w.word)) {
       Object.assign(w, { audio: '', dictChecked: false, def: '' });
     }
@@ -704,7 +852,13 @@
     saveWords();
     toast('Saved · Đã lưu', 'ok');
     if (state.view === 'study') renderStudy();
-    if (state.view === 'words') renderWords();
+    if (state.view === 'words') {
+      renderWords();
+      if (!addDupNotice.hidden) {
+        const match = findWord(addWordInput.value);
+        if (match) showAddDuplicate(match); else clearAddNotice();
+      }
+    }
     if (state.view === 'read') markKnownWords();
   });
 
@@ -756,16 +910,80 @@
     }
     reader.replaceChildren(frag);
     reader.dataset.doc = d.name + d.text.length;
+    reader.dataset.baseMeta = `${plural(paras.length, 'paragraph', 'paragraphs')} · ${plural(count, 'word', 'words')}`;
     $('#doc-title').textContent = d.name;
-    $('#doc-meta').textContent = `${plural(paras.length, 'paragraph', 'paragraphs')} · ${plural(count, 'word', 'words')}`;
     markKnownWords();
   }
 
   function markKnownWords() {
-    const known = new Set(state.words.map((w) => normalize(w.word)));
-    for (const span of reader.querySelectorAll('.w')) {
-      span.classList.toggle('known', known.has(normalize(span.textContent)));
+    if (!state.doc) return;
+    const singleMap = new Map();
+    const phrases = [];
+    for (const w of state.words) {
+      const norm = normalize(w.word);
+      if (!norm) continue;
+      const parts = norm.split(' ');
+      if (parts.length === 1) singleMap.set(norm, w);
+      else phrases.push({ parts, word: w });
     }
+    phrases.sort((a, b) => b.parts.length - a.parts.length);
+
+    const detectedIds = new Set();
+    for (const s of reader.querySelectorAll('.w')) {
+      s.classList.remove('known');
+      s.removeAttribute('title');
+    }
+
+    const separatedOnlyBySpace = (a, b) => {
+      const next = a.nextSibling;
+      if (next === b) return true;
+      return Boolean(next && next.nodeType === 3 && next.nextSibling === b && /^\s+$/.test(next.textContent));
+    };
+
+    for (const p of reader.querySelectorAll('p')) {
+      const spans = [...p.querySelectorAll('.w')];
+      const norms = spans.map((s) => normalize(s.textContent));
+
+      for (let i = 0; i < spans.length; i++) {
+        for (const ph of phrases) {
+          const len = ph.parts.length;
+          if (i + len > spans.length) continue;
+          let ok = true;
+          for (let k = 0; k < len; k++) {
+            if (norms[i + k] !== ph.parts[k]) { ok = false; break; }
+            if (k > 0 && !separatedOnlyBySpace(spans[i + k - 1], spans[i + k])) { ok = false; break; }
+          }
+          if (ok) {
+            detectedIds.add(ph.word.id);
+            const tip = `Already in My Words: “${ph.word.word}” — ${ph.word.vi || 'no meaning yet'} (${STATUS[ph.word.status]})`;
+            for (let k = 0; k < len; k++) {
+              spans[i + k].classList.add('known');
+              spans[i + k].title ||= tip;
+            }
+          }
+        }
+      }
+
+      for (let i = 0; i < spans.length; i++) {
+        const w = singleMap.get(norms[i]);
+        if (w) {
+          detectedIds.add(w.id);
+          spans[i].classList.add('known');
+          spans[i].title = `Already in My Words: “${w.word}” — ${w.vi || 'no meaning yet'} (${STATUS[w.status]})`;
+        }
+      }
+    }
+
+    state.detectedKnownIds = [...detectedIds];
+    const baseMeta = reader.dataset.baseMeta || '';
+    const nKnown = state.detectedKnownIds.length;
+    $('#doc-meta').textContent = baseMeta
+      ? `${baseMeta} · ${nKnown} already in My Words`
+      : `${nKnown} already in My Words`;
+    const studyKnownBtn = $('#doc-study-known');
+    studyKnownBtn.hidden = nKnown === 0;
+    if (nKnown > 0) studyKnownBtn.textContent = `📖 Review detected (${nKnown})`;
+    if (state.pick) showPick();
   }
 
   async function handleFile(file) {
@@ -816,11 +1034,17 @@
     $('#paste-text').value = '';
   });
 
+  $('#doc-study-known').addEventListener('click', () => {
+    startSession(state.detectedKnownIds, `Words in ${state.doc?.name || 'document'}`);
+  });
+
   $('#doc-close').addEventListener('click', () => {
     state.doc = null;
+    state.detectedKnownIds = [];
     Store.remove('doc');
     reader.replaceChildren();
     delete reader.dataset.doc;
+    delete reader.dataset.baseMeta;
     renderReader();
   });
 
@@ -880,19 +1104,49 @@
     $('#pick-bar').hidden = false;
     $('#pick-word').textContent = p.text;
     const vi = $('#pick-vi');
-    vi.className = '';
+    const badges = $('#pick-existing');
     const saveBtn = $('#pick-save');
+    const editBtn = $('#pick-edit');
     const learnBtn = $('#pick-learn');
-    saveBtn.disabled = learnBtn.disabled = Boolean(p.tooLong);
+    vi.className = '';
+
     if (p.tooLong) {
+      badges.hidden = true;
+      editBtn.hidden = true;
+      saveBtn.disabled = learnBtn.disabled = true;
+      saveBtn.textContent = '＋ Save';
+      learnBtn.textContent = 'Learn now →';
       vi.textContent = `Please select a shorter phrase (max ${MAX_PICK_WORDS} words). · Hãy chọn cụm từ ngắn hơn.`;
       vi.className = 'error';
       return;
     }
+
+    const existing = findWord(p.text);
+    if (existing) {
+      badges.hidden = false;
+      badges.innerHTML = `<span class="badge mastered">✓ Already added · Đã có</span>` +
+        `<span class="badge ${existing.status}">${STATUS[existing.status]}</span>`;
+      editBtn.hidden = false;
+      saveBtn.disabled = true;
+      saveBtn.textContent = '✓ Saved';
+      learnBtn.disabled = false;
+      learnBtn.textContent = existing.status === 'new' ? 'Learn now →' : 'Review now →';
+      const shownVi = existing.vi || p.vi;
+      if (shownVi) vi.textContent = shownVi;
+      else if (p.loading) vi.textContent = 'Translating… · Đang dịch…';
+      else { vi.textContent = 'No meaning saved yet — click Edit to add one.'; vi.className = 'error'; }
+      return;
+    }
+
+    badges.hidden = true;
+    editBtn.hidden = true;
+    saveBtn.disabled = false;
+    saveBtn.textContent = '＋ Save';
+    learnBtn.disabled = false;
+    learnBtn.textContent = 'Learn now →';
     if (p.vi) vi.textContent = p.vi;
     else if (p.loading) vi.textContent = 'Translating… · Đang dịch…';
     else { vi.textContent = 'Could not translate (offline?). You can still save it and add the meaning later.'; vi.className = 'error'; }
-    saveBtn.textContent = findWord(p.text) ? '✓ Saved' : '＋ Save';
   }
 
   function hidePick() {
@@ -954,9 +1208,19 @@
     const p = state.pick;
     if (p) speakText(p.text, false, findWord(p.text)?.audio);
   });
+  $('#pick-edit').addEventListener('click', () => {
+    const p = state.pick;
+    const existing = p && findWord(p.text);
+    if (existing) openEdit(existing.id);
+  });
   $('#pick-save').addEventListener('click', async () => {
     const p = state.pick;
     if (!p || p.tooLong) return;
+    if (findWord(p.text)) {
+      showPick();
+      toast(`“${p.text}” is already in My Words · Đã có sẵn`);
+      return;
+    }
     await p.promise;
     savePicked(p);
     showPick();
