@@ -44,7 +44,13 @@ window.WB = (() => {
   const posVi = (pos) => POS_VI[(pos || '').toLowerCase()] || pos || '';
 
   const tCache = new Map();
+  const MAX_CACHE = 500;
   let googleBlockedUntil = 0;
+
+  function cacheSet(map, key, val) {
+    if (map.size >= MAX_CACHE) map.delete(map.keys().next().value);
+    map.set(key, val);
+  }
 
   async function translate(text) {
     const q = String(text || '').trim();
@@ -79,15 +85,44 @@ window.WB = (() => {
         const url = 'https://api.mymemory.translated.net/get?langpair=en%7Cvi&q=' + encodeURIComponent(q);
         const data = await fetchJSON(url);
         const main = data?.responseData?.translatedText?.trim();
-        if (main && Number(data.responseStatus) === 200) result = { text: main, alts: '' };
+        if (main && Number(data.responseStatus) === 200 && !/MYMEMORY WARNING/i.test(main)) {
+          result = { text: main, alts: '' };
+        }
       } catch (err) {
         console.warn('MyMemory translate failed:', err);
       }
     }
 
     if (!result) throw new Error('Could not translate right now. Check your internet connection.');
-    tCache.set(q, result);
+    cacheSet(tCache, q, result);
     return result;
+  }
+
+  /* ---------------- Grammar check (LanguageTool EN) ---------------- */
+  async function checkGrammar(text) {
+    const q = String(text || '').trim();
+    if (!q) return { matches: [], detectedLang: 'en' };
+    const body = new URLSearchParams({ text: q, language: 'en-US' });
+    let res;
+    try {
+      res = await fetch('https://api.languagetool.org/v2/check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body.toString(),
+        signal: AbortSignal.timeout(12000)
+      });
+    } catch (err) {
+      if (err.name === 'TimeoutError') throw new Error('Grammar check timed out. Please try again.');
+      throw new Error('Could not reach the grammar service. Check your internet connection.');
+    }
+    if (res.status === 429) throw new Error('Too many checks in a short time. Please wait a few seconds and try again.');
+    if (!res.ok) throw new Error('Grammar service error (HTTP ' + res.status + ').');
+    const data = await res.json();
+    return {
+      matches: Array.isArray(data.matches) ? data.matches : [],
+      detectedLang: data.language?.detectedLanguage?.code || 'en',
+      detectedConfidence: Number(data.language?.detectedLanguage?.confidence) || 0
+    };
   }
 
   /* ---------------- English dictionary (IPA, audio, definition) ---------------- */
@@ -115,7 +150,7 @@ window.WB = (() => {
         example: defs.find((d) => d.example)?.example || ''
       };
     }
-    dCache.set(q, info);
+    cacheSet(dCache, q, info);
     return info;
   }
 
@@ -124,6 +159,7 @@ window.WB = (() => {
     supported: 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window,
     voices: [],
     listeners: [],
+    currentAudio: null,
     init() {
       if (!this.supported) return;
       const load = () => {
@@ -143,7 +179,7 @@ window.WB = (() => {
     },
     speak(text, { rate = 1, voiceURI = '' } = {}) {
       if (!this.supported || !text) return false;
-      speechSynthesis.cancel();
+      this.stop();
       const u = new SpeechSynthesisUtterance(text);
       const voice = this.pickVoice(voiceURI);
       if (voice) { u.voice = voice; u.lang = voice.lang; } else { u.lang = 'en-US'; }
@@ -151,12 +187,25 @@ window.WB = (() => {
       speechSynthesis.speak(u);
       return true;
     },
-    stop() { if (this.supported) speechSynthesis.cancel(); },
+    stop() {
+      if (this.currentAudio) {
+        try { this.currentAudio.pause(); this.currentAudio.currentTime = 0; } catch { /* ignore */ }
+        this.currentAudio = null;
+      }
+      if (this.supported) speechSynthesis.cancel();
+    },
     playUrl(url, rate = 1) {
-      const audio = new Audio(url);
+      this.stop();
+      const safeUrl = String(url || '').startsWith('//') ? 'https:' + url : url;
+      const audio = new Audio(safeUrl);
       audio.playbackRate = rate;
       audio.preservesPitch = true;
-      return audio.play();
+      this.currentAudio = audio;
+      audio.addEventListener('ended', () => { if (this.currentAudio === audio) this.currentAudio = null; }, { once: true });
+      return audio.play().catch((err) => {
+        if (this.currentAudio === audio) this.currentAudio = null;
+        throw err;
+      });
     }
   };
 
@@ -239,5 +288,5 @@ window.WB = (() => {
       .filter(Boolean);
   }
 
-  return { Store, translate, lookup, posVi, Speech, extractText, toParagraphs };
+  return { Store, translate, checkGrammar, lookup, posVi, Speech, extractText, toParagraphs };
 })();

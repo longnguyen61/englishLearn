@@ -34,8 +34,15 @@
   };
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-  const STATUS = { new: 'New · Mới', learning: 'Learning · Đang học', mastered: 'Mastered · Đã thuộc' };
-  const SOURCE = { starter: 'Starter', custom: 'Added by me', file: 'From file' };
+  const STATUS = { new: 'New', learning: 'Learning', mastered: 'Mastered' };
+  const SOURCE = { starter: 'Starter', custom: 'Added by me', file: 'From file', call: 'From a call' };
+  const ICON = {
+    speak: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>',
+    edit: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+    trash: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>',
+    copy: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    download: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>'
+  };
 
   const FILTERS = {
     due: { label: 'New & learning words', fn: (w) => w.status !== 'mastered' },
@@ -45,6 +52,7 @@
     mastered: { label: 'Review mastered words', fn: (w) => w.status === 'mastered' },
     file: { label: 'Words from my files', fn: (w) => w.source === 'file' },
     custom: { label: 'Words I added', fn: (w) => w.source === 'custom' },
+    call: { label: 'Words from my calls', fn: (w) => w.source === 'call' },
     starter: { label: 'Starter words', fn: (w) => w.source === 'starter' }
   };
 
@@ -91,6 +99,7 @@
 
   const saveWords = () => {
     if (!Store.save('words', state.words)) toast('Could not save progress (storage full?)', 'bad');
+    document.dispatchEvent(new CustomEvent('wb:words-changed'));
   };
   const saveSettings = () => Store.save('settings', state.settings);
   const findWord = (text, excludeId = null) => {
@@ -135,6 +144,7 @@
     if (name === 'study') renderStudy(opts);
     if (name === 'words') renderWords();
     if (name === 'read') renderReader();
+    document.dispatchEvent(new CustomEvent('wb:view', { detail: name }));
     window.scrollTo({ top: 0 });
   }
 
@@ -198,31 +208,28 @@
     const opt = (v, label, cur) => `<option value="${v}"${String(cur) === String(v) ? ' selected' : ''}>${esc(label)}</option>`;
     return `
       <section class="panel setup" aria-labelledby="setup-title">
-        <h1 id="setup-title">Ready to learn? <span class="vi">Sẵn sàng học chưa?</span></h1>
+        <h1 id="setup-title">Learn</h1>
         <div class="stats">
-          <div class="stat info"><b>${total}</b><span>words · tổng số từ</span></div>
-          <div class="stat"><b>${count('new')}</b><span>new · mới</span></div>
-          <div class="stat warn"><b>${count('learning')}</b><span>learning · đang học</span></div>
-          <div class="stat ok"><b>${count('mastered')}</b><span>mastered · đã thuộc</span></div>
+          <div class="stat info"><b>${total}</b><span>Total</span></div>
+          <div class="stat"><b>${count('new')}</b><span>New</span></div>
+          <div class="stat warn"><b>${count('learning')}</b><span>Learning</span></div>
+          <div class="stat ok"><b>${count('mastered')}</b><span>Mastered</span></div>
         </div>
         <form id="setup-form" class="setup-form">
-          <label>What do you want to study? <span class="vi">Học gì?</span>
+          <label>Study set
             <select name="filter">
               ${Object.entries(FILTERS).map(([k, f]) =>
                 opt(k, `${f.label} (${state.words.filter(f.fn).length})`, st.filter)).join('')}
             </select>
           </label>
-          <label>How many? <span class="vi">Bao nhiêu từ?</span>
+          <label>Words per session
             <select name="count">
               ${opt(5, '5 words', st.count)}${opt(10, '10 words', st.count)}${opt(20, '20 words', st.count)}${opt(0, 'All', st.count)}
             </select>
           </label>
-          <label class="check"><input type="checkbox" name="shuffle"${st.shuffle ? ' checked' : ''}> Shuffle the words · Xáo trộn</label>
-          <button class="btn primary big" data-autofocus>Start learning →</button>
+          <label class="check"><input type="checkbox" name="shuffle"${st.shuffle ? ' checked' : ''}> Shuffle words</label>
+          <button type="submit" class="btn primary big" data-autofocus>Start learning</button>
         </form>
-        <p class="hint">How it works: 1) learn the word, its meaning and pronunciation → 2) press <b>Test me</b> and type the word →
-          3) after ${MAX_TRIES} wrong tries you go back to learn it again.<br>
-          Tip: open the <b>Read</b> tab to load a .txt, .pdf or .docx file and pick words from it.</p>
       </section>`;
   }
 
@@ -230,16 +237,16 @@
     const { stats } = state.session;
     return `
       <section class="panel summary" aria-labelledby="sum-title">
-        <div class="celebrate" aria-hidden="true">🏆</div>
-        <h1 id="sum-title">Session complete! <span class="vi">Hoàn thành buổi học!</span></h1>
+        <div class="celebrate" aria-hidden="true">✓</div>
+        <h1 id="sum-title">Session complete</h1>
         <div class="stats">
-          <div class="stat ok"><b>${stats.correct}</b><span>answered correctly · đúng</span></div>
-          <div class="stat info"><b>${stats.firstTry}</b><span>first try · đúng ngay lần đầu</span></div>
-          <div class="stat warn"><b>${stats.relearned}</b><span>re-learned · học lại</span></div>
+          <div class="stat ok"><b>${stats.correct}</b><span>Correct</span></div>
+          <div class="stat info"><b>${stats.firstTry}</b><span>First try</span></div>
+          <div class="stat warn"><b>${stats.relearned}</b><span>Re-learned</span></div>
         </div>
         <div class="actions center">
-          <button type="button" class="btn ghost" data-act="home">Back to start</button>
-          <button type="button" class="btn primary" data-act="again" data-autofocus>Study these again ↻</button>
+          <button type="button" class="btn ghost" data-act="home">Back</button>
+          <button type="button" class="btn primary" data-act="again" data-autofocus>Study again</button>
         </div>
       </section>`;
   }
@@ -267,15 +274,15 @@
       <figure class="example">
         <blockquote lang="en">${sentenceHTML(w.example, w.word, blank)}</blockquote>
         ${!blank && w.exampleVi ? `<figcaption lang="vi">${esc(w.exampleVi)}</figcaption>` : ''}
-        ${!blank ? '<button type="button" class="icon-btn" data-act="speak-example" aria-label="Listen to the sentence">🔊</button>' : ''}
+        ${!blank ? `<button type="button" class="icon-btn" data-act="speak-example" aria-label="Listen to the sentence">${ICON.speak}</button>` : ''}
       </figure>`;
   }
 
   function meaningHTML(w) {
     return `
       <div class="meaning" lang="vi">
-        <span class="label">Nghĩa tiếng Việt</span>
-        <p class="vi-main">${w.vi ? esc(w.vi) : '<i>Đang tải… / No meaning yet — press Edit</i>'}</p>
+        <span class="label">Tiếng Việt</span>
+        <p class="vi-main">${w.vi ? esc(w.vi) : '<i>No meaning yet — press Edit</i>'}</p>
         ${w.alts ? `<p class="alts">${esc(w.alts)}</p>` : ''}
       </div>`;
   }
@@ -283,8 +290,8 @@
   function audioButtons() {
     return `
       <div class="row center">
-        <button type="button" class="btn audio" data-act="speak">🔊 Listen</button>
-        <button type="button" class="btn audio" data-act="speak-slow">🐢 Slowly</button>
+        <button type="button" class="btn audio small" data-act="speak">${ICON.speak} Listen</button>
+        <button type="button" class="btn audio small" data-act="speak-slow">Slow</button>
       </div>`;
   }
 
@@ -300,11 +307,11 @@
   function cardHTML(w, s) {
     const n = s.queue.length;
     const pct = Math.round((s.index / n) * 100);
-    const label = { learn: 'Learn · Học', test: 'Test · Kiểm tra', correct: 'Correct! · Chính xác!' }[s.phase];
+    const label = { learn: 'Learn', test: 'Test', correct: 'Correct' }[s.phase];
     const top = `
       <div class="card-top">
         <span class="pill">${label}</span>
-        <span class="counter">Word ${s.index + 1} / ${n}</span>
+        <span class="counter">${s.index + 1} / ${n}</span>
         <button type="button" class="icon-btn" data-act="quit" aria-label="End this session">✕</button>
       </div>
       <div class="progress" aria-hidden="true"><span style="width:${pct}%"></span></div>`;
@@ -317,8 +324,7 @@
       return `
         <article class="card phase-learn" aria-label="Learn the word">
           ${top}
-          ${s.relearn ? `<div class="alert" role="alert">You used all ${MAX_TRIES} tries. Study this word again, then test yourself once more.
-            <span class="vi">Bạn đã sai ${MAX_TRIES} lần. Hãy học lại từ này nhé!</span></div>` : ''}
+          ${s.relearn ? `<div class="alert" role="alert">Out of tries (${MAX_TRIES}). Review this word and test again.</div>` : ''}
           <h2 class="word" lang="en">${esc(w.word)}</h2>
           <p class="sub">${sub || '&nbsp;'}</p>
           ${audioButtons()}
@@ -326,9 +332,9 @@
           ${w.def ? `<p class="def"><b>Definition:</b> ${esc(w.def)}</p>` : ''}
           ${exampleHTML(w, false)}
           <div class="actions center">
-            <button type="button" class="btn ghost" data-act="edit">✏️ Edit</button>
+            <button type="button" class="btn ghost" data-act="edit">Edit</button>
             <button type="button" class="btn ghost" data-act="skip">Skip</button>
-            <button type="button" class="btn primary big" data-act="test" data-autofocus>I'm ready — Test me →</button>
+            <button type="button" class="btn primary big" data-act="test" data-autofocus>Test me</button>
           </div>
         </article>`;
     }
@@ -339,7 +345,7 @@
       return `
         <article class="card phase-test" aria-label="Type the word">
           ${top}
-          <div class="tries">${dots}<span>${plural(s.tries, 'try', 'tries')} left · còn ${s.tries} lượt</span></div>
+          <div class="tries">${dots}<span>${plural(s.tries, 'try', 'tries')} left</span></div>
           <div class="blank" aria-hidden="true">${blankSlots(w.word)}</div>
           ${meaningHTML(w)}
           ${state.settings.audioInTest ? `<div style="margin-top:1rem">${audioButtons()}</div>` : ''}
@@ -348,12 +354,12 @@
             <label for="answer" class="sr-only">Type the English word for “${esc(w.vi)}”</label>
             <input id="answer" name="answer" lang="en" autocomplete="off" autocapitalize="none" autocorrect="off"
                    spellcheck="false" enterkeyhint="done" placeholder="Type the English word…" aria-describedby="feedback" data-autofocus>
-            <button class="btn primary">Check</button>
+            <button type="submit" class="btn primary">Check</button>
           </form>
           <p id="feedback" class="feedback">${esc(s.feedback)}</p>
-          ${s.wrong.length ? `<p class="wrong-list">Your tries: ${s.wrong.map((x) => `<s>${esc(x)}</s>`).join(' ')}</p>` : ''}
+          ${s.wrong.length ? `<p class="wrong-list">Tried: ${s.wrong.map((x) => `<s>${esc(x)}</s>`).join(' ')}</p>` : ''}
           <div class="actions center">
-            <button type="button" class="btn ghost" data-act="back-learn">← Show me the word again</button>
+            <button type="button" class="btn ghost small" data-act="back-learn">Show word</button>
           </div>
         </article>`;
     }
@@ -363,16 +369,16 @@
     return `
       <article class="card phase-correct" aria-label="Correct answer">
         ${top}
-        <div class="celebrate" aria-hidden="true">${s.first ? '🌟' : '🎉'}</div>
+        <div class="celebrate" aria-hidden="true">✓</div>
         <h2 class="word" lang="en">${esc(w.word)}</h2>
         <p class="vi-main" lang="vi">${esc(w.vi)}</p>
         <p class="sub" style="margin-top:.75rem">
-          ${s.first ? 'Perfect — first try! · Tuyệt vời!' : `Correct after ${plural(s.usedTries, 'try', 'tries')} · Chính xác!`}
+          ${s.first ? 'First try' : `Correct in ${plural(s.usedTries, 'try', 'tries')}`}
           · <span class="badge ${w.status}">${STATUS[w.status]}</span>
         </p>
         ${audioButtons()}
         <div class="actions center">
-          <button type="button" class="btn primary big" data-act="next" data-autofocus>${isLast ? 'Finish 🏁' : 'Next word →'}</button>
+          <button type="button" class="btn primary big" data-act="next" data-autofocus>${isLast ? 'Finish' : 'Next word'}</button>
         </div>
       </article>`;
   }
@@ -512,7 +518,7 @@
         state.session = null;
         renderStudy();
         break;
-      case 'again': startSession(s.queue, s.label); break;
+      case 'again': startSession(s.queue.filter((id) => byId(id)), s.label); break;
     }
   });
 
@@ -560,12 +566,12 @@
           <span class="src">${SOURCE[w.source] || ''}${w.fails ? ` · re-learned ${w.fails}×` : ''}</span>
         </div>
         <div class="wi-actions">
-          <button type="button" class="icon-btn" data-act="speak" aria-label="Listen to ${esc(w.word)}">🔊</button>
-          <button type="button" class="btn small primary" data-act="study">Learn</button>
-          <button type="button" class="icon-btn" data-act="edit" aria-label="Edit ${esc(w.word)}">✏️</button>
-          <button type="button" class="icon-btn" data-act="delete" aria-label="Delete ${esc(w.word)}">🗑️</button>
+          <button type="button" class="icon-btn" data-act="speak" aria-label="Listen to ${esc(w.word)}">${ICON.speak}</button>
+          <button type="button" class="btn small ghost" data-act="study">Learn</button>
+          <button type="button" class="icon-btn" data-act="edit" aria-label="Edit ${esc(w.word)}">${ICON.edit}</button>
+          <button type="button" class="icon-btn" data-act="delete" aria-label="Delete ${esc(w.word)}">${ICON.trash}</button>
         </div>
-      </li>`).join('') : '<li class="empty">No words found. · Không tìm thấy từ nào.</li>';
+      </li>`).join('') : '<li class="empty">No words found.</li>';
   }
 
   ['#word-search', '#word-status', '#word-source'].forEach((sel) =>
@@ -625,15 +631,14 @@
     addDupNotice.hidden = false;
     addDupNotice.innerHTML = `
       <div class="dup-text">
-        <strong>⚠️ Already added · Đã có sẵn:</strong>
+        <strong>Already added:</strong>
         <span lang="en">“${esc(existing.word)}”</span>
         ${existing.vi ? `— <span lang="vi">${esc(existing.vi)}</span>` : ''}
         <span class="badge ${existing.status}">${STATUS[existing.status]}</span>
-        <span class="src">(${SOURCE[existing.source] || ''})</span>
       </div>
       <div class="dup-actions">
-        <button type="button" class="btn small primary" data-dup-act="study" data-id="${existing.id}">📖 Learn</button>
-        <button type="button" class="btn small ghost" data-dup-act="edit" data-id="${existing.id}">✏️ Edit existing</button>
+        <button type="button" class="btn small primary" data-dup-act="study" data-id="${existing.id}">Learn</button>
+        <button type="button" class="btn small ghost" data-dup-act="edit" data-id="${existing.id}">Edit</button>
       </div>`;
   }
 
@@ -875,7 +880,7 @@
       toast('No readable text found. (Scanned PDFs/images are not supported.)', 'bad');
       return;
     }
-    state.doc = { name, text };
+    state.doc = { id: uid(), name, text };
     if (!Store.save('doc', state.doc)) toast('Opened. (Too large to remember after closing the app.)');
     renderReader();
     window.scrollTo({ top: 0 });
@@ -886,7 +891,8 @@
     $('#read-loader').hidden = Boolean(d);
     $('#doc-area').hidden = !d;
     if (!d) { hidePick(); return; }
-    if (reader.dataset.doc === d.name + d.text.length) { markKnownWords(); return; } // already rendered
+    const docKey = d.id || (d.name + ':' + d.text.length);
+    if (reader.dataset.doc === docKey) { markKnownWords(); return; } // already rendered
 
     const paras = toParagraphs(d.text);
     const tokenRe = /([\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*)/u;
@@ -909,7 +915,7 @@
       frag.append(p);
     }
     reader.replaceChildren(frag);
-    reader.dataset.doc = d.name + d.text.length;
+    reader.dataset.doc = docKey;
     reader.dataset.baseMeta = `${plural(paras.length, 'paragraph', 'paragraphs')} · ${plural(count, 'word', 'words')}`;
     $('#doc-title').textContent = d.name;
     markKnownWords();
@@ -982,7 +988,7 @@
       : `${nKnown} already in My Words`;
     const studyKnownBtn = $('#doc-study-known');
     studyKnownBtn.hidden = nKnown === 0;
-    if (nKnown > 0) studyKnownBtn.textContent = `📖 Review detected (${nKnown})`;
+    if (nKnown > 0) studyKnownBtn.textContent = `Review detected (${nKnown})`;
     if (state.pick) showPick();
   }
 
@@ -1124,29 +1130,29 @@
     const existing = findWord(p.text);
     if (existing) {
       badges.hidden = false;
-      badges.innerHTML = `<span class="badge mastered">✓ Already added · Đã có</span>` +
+      badges.innerHTML = `<span class="badge mastered">Saved</span>` +
         `<span class="badge ${existing.status}">${STATUS[existing.status]}</span>`;
       editBtn.hidden = false;
       saveBtn.disabled = true;
-      saveBtn.textContent = '✓ Saved';
+      saveBtn.textContent = 'Saved';
       learnBtn.disabled = false;
-      learnBtn.textContent = existing.status === 'new' ? 'Learn now →' : 'Review now →';
+      learnBtn.textContent = existing.status === 'new' ? 'Learn' : 'Review';
       const shownVi = existing.vi || p.vi;
       if (shownVi) vi.textContent = shownVi;
-      else if (p.loading) vi.textContent = 'Translating… · Đang dịch…';
-      else { vi.textContent = 'No meaning saved yet — click Edit to add one.'; vi.className = 'error'; }
+      else if (p.loading) vi.textContent = 'Translating…';
+      else { vi.textContent = 'No meaning saved yet — click Edit.'; vi.className = 'error'; }
       return;
     }
 
     badges.hidden = true;
     editBtn.hidden = true;
     saveBtn.disabled = false;
-    saveBtn.textContent = '＋ Save';
+    saveBtn.textContent = 'Save';
     learnBtn.disabled = false;
-    learnBtn.textContent = 'Learn now →';
+    learnBtn.textContent = 'Learn';
     if (p.vi) vi.textContent = p.vi;
-    else if (p.loading) vi.textContent = 'Translating… · Đang dịch…';
-    else { vi.textContent = 'Could not translate (offline?). You can still save it and add the meaning later.'; vi.className = 'error'; }
+    else if (p.loading) vi.textContent = 'Translating…';
+    else { vi.textContent = 'Could not translate (offline?). You can still save it.'; vi.className = 'error'; }
   }
 
   function hidePick() {
@@ -1213,7 +1219,7 @@
     const existing = p && findWord(p.text);
     if (existing) openEdit(existing.id);
   });
-  $('#pick-save').addEventListener('click', async () => {
+  $('#pick-save').addEventListener('click', async (e) => {
     const p = state.pick;
     if (!p || p.tooLong) return;
     if (findWord(p.text)) {
@@ -1221,19 +1227,35 @@
       toast(`“${p.text}” is already in My Words · Đã có sẵn`);
       return;
     }
-    await p.promise;
-    savePicked(p);
-    showPick();
-    toast(`Saved “${p.text}” to My Words · Đã lưu`, 'ok');
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      await p.promise;
+      if (findWord(p.text)) {
+        if (state.pick === p) showPick();
+        return;
+      }
+      savePicked(p);
+      if (state.pick === p) showPick();
+      toast(`Saved “${p.text}” to My Words · Đã lưu`, 'ok');
+    } finally {
+      if (state.pick === p) showPick();
+    }
   });
-  $('#pick-learn').addEventListener('click', async () => {
+  $('#pick-learn').addEventListener('click', async (e) => {
     const p = state.pick;
     if (!p || p.tooLong) return;
-    await p.promise;
-    const w = savePicked(p);
-    hidePick();
-    getSelection().removeAllRanges();
-    startSession([w.id], w.word);
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      await p.promise;
+      const w = savePicked(p);
+      if (state.pick === p) hidePick();
+      getSelection().removeAllRanges();
+      startSession([w.id], w.word);
+    } finally {
+      btn.disabled = false;
+    }
   });
   $('#pick-close').addEventListener('click', () => {
     hidePick();
@@ -1250,7 +1272,7 @@
   function fillVoices() {
     const voices = Speech.voices;
     if (!Speech.supported) {
-      voiceSelect.innerHTML = '<option>Speech not supported in this browser</option>';
+      voiceSelect.innerHTML = '<option value="">Speech not supported in this browser</option>';
       voiceSelect.disabled = true;
       return;
     }
@@ -1315,16 +1337,45 @@
       if (!Array.isArray(data.words)) throw new Error('bad file');
       let added = 0;
       let updated = 0;
+      const validStatuses = new Set(['new', 'learning', 'mastered']);
+      const validSources = new Set(['starter', 'custom', 'file', 'call']);
+      const sanitize = (raw) => {
+        const word = cleanPick(raw.word);
+        if (!word) return null;
+        return {
+          word,
+          vi: typeof raw.vi === 'string' ? raw.vi.trim() : '',
+          alts: typeof raw.alts === 'string' ? raw.alts.trim() : '',
+          pos: typeof raw.pos === 'string' ? raw.pos.trim() : '',
+          ipa: typeof raw.ipa === 'string' ? raw.ipa.trim() : '',
+          audio: typeof raw.audio === 'string' ? raw.audio : '',
+          def: typeof raw.def === 'string' ? raw.def : '',
+          example: typeof raw.example === 'string' ? raw.example.trim() : '',
+          exampleVi: typeof raw.exampleVi === 'string' ? raw.exampleVi.trim() : '',
+          source: validSources.has(raw.source) ? raw.source : 'custom',
+          doc: typeof raw.doc === 'string' ? raw.doc : '',
+          status: validStatuses.has(raw.status) ? raw.status : 'new',
+          streak: Number.isFinite(Number(raw.streak)) ? Math.max(0, Number(raw.streak)) : 0,
+          correct: Number.isFinite(Number(raw.correct)) ? Math.max(0, Number(raw.correct)) : 0,
+          fails: Number.isFinite(Number(raw.fails)) ? Math.max(0, Number(raw.fails)) : 0,
+          added: Number.isFinite(Number(raw.added)) ? Number(raw.added) : Date.now(),
+          last: Number.isFinite(Number(raw.last)) ? Number(raw.last) : 0,
+          dictChecked: Boolean(raw.dictChecked)
+        };
+      };
       for (const raw of data.words) {
-        if (!raw || !raw.word) continue;
-        const existing = findWord(raw.word);
-        if (existing) { Object.assign(existing, raw, { id: existing.id }); updated++; }
-        else { state.words.push(makeWord({ ...raw, id: uid() })); added++; }
+        if (!raw || typeof raw.word !== 'string') continue;
+        const clean = sanitize(raw);
+        if (!clean) continue;
+        const existing = findWord(clean.word);
+        if (existing) { Object.assign(existing, clean, { id: existing.id }); updated++; }
+        else { state.words.push(makeWord({ ...clean, id: uid() })); added++; }
       }
       saveWords();
       toast(`Imported: ${added} new, ${updated} updated`, 'ok');
       if (state.view === 'words') renderWords();
       if (state.view === 'study' && !state.session) renderStudy();
+      if (state.view === 'read') markKnownWords();
     } catch {
       toast('This is not a valid WordBridge backup file.', 'bad');
     }
@@ -1338,6 +1389,7 @@
     toast('Progress reset · Đã đặt lại', 'ok');
     if (state.view === 'study') renderStudy();
     if (state.view === 'words') renderWords();
+    if (state.view === 'read') markKnownWords();
   });
 
   // Light-dismiss fallback for browsers without <dialog closedby> support
@@ -1352,6 +1404,20 @@
       dialog.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e, dialog)) dialog.close(); });
     }
   }
+
+  /* ---------------- Shared API (used by js/captions.js, js/checker.js) ---------------- */
+  window.WBApp = {
+    $, $$, esc, uid, toast, normalize, cleanPick, trimPunct, debounce, STATUS, ICON,
+    getView: () => state.view,
+    words: () => state.words,
+    findWord, byId, saveWords, startSession, openEdit, speakText, showView,
+    addWord(props) {
+      const w = makeWord(props);
+      state.words.push(w);
+      saveWords();
+      return w;
+    }
+  };
 
   /* ---------------- Init ---------------- */
   Speech.init();

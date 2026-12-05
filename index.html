@@ -4,21 +4,27 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>WordBridge — Learn English with Vietnamese</title>
-  <meta name="description" content="Learn English words with Vietnamese meanings, pronunciation and typing practice.">
+  <meta name="description" content="Learn English words with Vietnamese meanings, pronunciation, grammar check and live call captions.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="logo" aria-hidden="true">🌉</span> WordBridge</div>
-    <nav class="tabs" aria-label="Main">
-      <button type="button" class="tab" data-view="study" aria-pressed="true">📖 Learn <span class="vi">Học</span></button>
-      <button type="button" class="tab" data-view="words" aria-pressed="false">🗂️ My Words <span class="vi">Từ của tôi</span></button>
-      <button type="button" class="tab" data-view="read" aria-pressed="false">📄 Read <span class="vi">Đọc</span></button>
-    </nav>
-    <button type="button" class="icon-btn" id="settings-btn" aria-label="Settings">⚙️</button>
+    <div class="topbar-inner">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">W</span>WordBridge</div>
+      <nav class="tabs" aria-label="Main">
+        <button type="button" class="tab" data-view="study" aria-pressed="true">Learn</button>
+        <button type="button" class="tab" data-view="words" aria-pressed="false">Words</button>
+        <button type="button" class="tab" data-view="read" aria-pressed="false">Read</button>
+        <button type="button" class="tab" data-view="checker" aria-pressed="false">Checker</button>
+        <button type="button" class="tab" data-view="captions" aria-pressed="false">Captions</button>
+      </nav>
+      <button type="button" class="icon-btn" id="settings-btn" aria-label="Settings">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+    </div>
   </header>
 
   <main>
@@ -30,47 +36,50 @@
     <!-- MY WORDS -->
     <section id="view-words" class="view" aria-labelledby="words-title" hidden>
       <div class="panel">
-        <h1 id="words-title">My Words <span class="vi">Từ của tôi</span></h1>
+        <h1 id="words-title">My Words</h1>
         <form id="add-form" class="add-form" autocomplete="off" aria-labelledby="words-title" novalidate>
-          <div class="field">
-            <label for="add-word">English word or phrase <span aria-hidden="true">*</span></label>
-            <input id="add-word" name="word" lang="en" required placeholder="e.g. opportunity"
-                   autocapitalize="none" autocorrect="off" spellcheck="false"
-                   aria-describedby="add-dup-notice">
-            <div id="add-dup-notice" class="dup-notice" hidden></div>
-          </div>
-          <div class="field">
-            <label for="add-vi">Vietnamese meaning <span class="vi">(leave empty to auto-translate)</span></label>
-            <span class="input-row">
-              <input id="add-vi" name="vi" lang="vi" placeholder="Nghĩa tiếng Việt">
-              <button type="button" class="btn ghost" id="add-translate">Translate</button>
-            </span>
+          <div class="add-row">
+            <div class="field">
+              <label for="add-word">English word or phrase <span aria-hidden="true">*</span></label>
+              <input id="add-word" name="word" lang="en" required placeholder="e.g. opportunity"
+                     autocapitalize="none" autocorrect="off" spellcheck="false"
+                     aria-describedby="add-dup-notice">
+              <div id="add-dup-notice" class="dup-notice" hidden></div>
+            </div>
+            <div class="field">
+              <label for="add-vi">Vietnamese meaning <span class="vi">(optional)</span></label>
+              <span class="input-row">
+                <input id="add-vi" name="vi" lang="vi" placeholder="Auto-translate if blank">
+                <button type="button" class="btn ghost small" id="add-translate">Translate</button>
+              </span>
+            </div>
           </div>
           <div class="field">
             <label for="add-example">Example sentence <span class="vi">(optional)</span></label>
             <input id="add-example" name="example" lang="en" placeholder="This is a great opportunity.">
           </div>
-          <button type="submit" class="btn primary" id="add-submit">＋ Add word</button>
+          <button type="submit" class="btn primary" id="add-submit">Add word</button>
         </form>
       </div>
 
       <div class="panel">
         <search class="list-tools">
-          <input type="search" id="word-search" name="q" placeholder="Search… · Tìm kiếm…" aria-label="Search words"
+          <input type="search" id="word-search" name="q" placeholder="Search words…" aria-label="Search words"
                  autocapitalize="none" autocorrect="off" spellcheck="false">
           <select id="word-status" name="status" aria-label="Filter by status">
             <option value="">All statuses</option>
-            <option value="new">New · Mới</option>
-            <option value="learning">Learning · Đang học</option>
-            <option value="mastered">Mastered · Đã thuộc</option>
+            <option value="new">New</option>
+            <option value="learning">Learning</option>
+            <option value="mastered">Mastered</option>
           </select>
           <select id="word-source" name="source" aria-label="Filter by source">
             <option value="">All sources</option>
-            <option value="starter">Starter words</option>
+            <option value="starter">Starter</option>
             <option value="custom">Added by me</option>
             <option value="file">From files</option>
+            <option value="call">From calls</option>
           </select>
-          <button type="button" class="btn primary" id="study-filtered">Learn these →</button>
+          <button type="button" class="btn primary" id="study-filtered">Study these</button>
         </search>
         <p class="muted" id="word-count"></p>
         <ul id="word-list" class="word-list"></ul>
@@ -80,23 +89,24 @@
     <!-- READ -->
     <section id="view-read" class="view" aria-labelledby="read-title" hidden>
       <div class="panel" id="read-loader">
-        <h1 id="read-title">Read &amp; pick words <span class="vi">Đọc và chọn từ</span></h1>
+        <h1 id="read-title">Read</h1>
         <div class="drop" id="drop-zone">
-          <p class="drop-icon" aria-hidden="true">📄</p>
+          <div class="drop-icon" aria-hidden="true">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          </div>
           <p>Drop a <b>.txt</b>, <b>.pdf</b> or <b>.docx</b> file here</p>
-          <p class="vi">Kéo thả tệp vào đây</p>
           <div class="row center">
-            <button type="button" class="btn primary" id="file-btn">Choose a file</button>
-            <button type="button" class="btn ghost" id="paste-toggle" aria-expanded="false" aria-controls="paste-form">Or paste text</button>
+            <button type="button" class="btn primary" id="file-btn">Choose file</button>
+            <button type="button" class="btn ghost" id="paste-toggle" aria-expanded="false" aria-controls="paste-form">Paste text</button>
           </div>
           <input type="file" id="file-input" hidden
                  accept=".txt,.pdf,.docx,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
           <p class="muted" id="load-status" role="status"></p>
         </div>
         <form id="paste-form" class="paste-form" hidden>
-          <label for="paste-text">Paste English text <span class="vi">Dán đoạn văn tiếng Anh</span></label>
-          <textarea id="paste-text" rows="8" lang="en" required></textarea>
-          <button class="btn primary">Read this text →</button>
+          <label for="paste-text">Paste English text</label>
+          <textarea id="paste-text" rows="7" lang="en" required></textarea>
+          <button type="submit" class="btn primary">Open text</button>
         </form>
       </div>
 
@@ -108,11 +118,11 @@
           </div>
           <div class="row">
             <button type="button" class="btn ghost small" id="doc-study-known" hidden></button>
-            <button type="button" class="btn ghost" id="doc-close">Open another file</button>
+            <button type="button" class="btn ghost small" id="doc-close">Open another</button>
           </div>
         </div>
-        <p class="hint">👆 Click a word, or drag to select a phrase. <span class="vi">Nhấn vào một từ, hoặc kéo để chọn cụm từ.</span>
-          <span class="legend"><span class="w known">underlined</span> = already in My Words</span></p>
+        <p class="hint">Click a word or drag to select a phrase.
+          <span class="legend"><span class="w known">Underlined</span> = in My Words</span></p>
         <article id="reader" class="reader panel" lang="en"></article>
       </div>
 
@@ -125,11 +135,194 @@
           <span id="pick-vi" lang="vi"></span>
         </div>
         <div class="pick-actions">
-          <button type="button" class="btn audio" id="pick-speak" aria-label="Listen">🔊</button>
-          <button type="button" class="btn ghost" id="pick-edit" hidden>✏️ Edit</button>
-          <button type="button" class="btn ghost" id="pick-save">＋ Save</button>
-          <button type="button" class="btn primary" id="pick-learn">Learn now →</button>
+          <button type="button" class="icon-btn" id="pick-speak" aria-label="Listen">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+          </button>
+          <button type="button" class="btn ghost small" id="pick-edit" hidden>Edit</button>
+          <button type="button" class="btn ghost small" id="pick-save">Save</button>
+          <button type="button" class="btn primary small" id="pick-learn">Learn</button>
           <button type="button" class="icon-btn" id="pick-close" aria-label="Close">✕</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SENTENCE CHECKER -->
+    <section id="view-checker" class="view" aria-labelledby="chk-title" hidden>
+      <div class="panel">
+        <div class="chk-head">
+          <h1 id="chk-title">Sentence checker</h1>
+          <span class="pill chk-dir" aria-label="Language direction: English to Vietnamese only">English → Tiếng Việt</span>
+        </div>
+        <form id="chk-form" class="chk-form" aria-labelledby="chk-title" autocomplete="off" novalidate>
+          <div class="field">
+            <label for="chk-input">English sentence <span aria-hidden="true">*</span></label>
+            <span id="chk-hint" class="hint">Type an English sentence to check grammar and translate to Vietnamese. Press <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to check.</span>
+            <textarea id="chk-input" name="sentence" rows="4" lang="en" required maxlength="2000"
+                      aria-describedby="chk-hint chk-error"
+                      placeholder="e.g. She don't likes to go to school yesterday."></textarea>
+          </div>
+          <div id="chk-error" class="alert" role="alert" hidden></div>
+          <div class="chk-actions-row">
+            <button type="submit" class="btn primary" id="chk-submit">Check sentence</button>
+            <button type="button" class="btn ghost" id="chk-clear">Clear</button>
+            <span id="chk-loading" class="muted" hidden>Checking…</span>
+            <span id="chk-char-count" class="muted" aria-live="off">0 / 2000</span>
+          </div>
+        </form>
+      </div>
+
+      <div class="panel" id="chk-result" aria-live="polite" hidden>
+        <div class="chk-res-head">
+          <h2 id="chk-res-title">Result</h2>
+          <span id="chk-badge" class="badge"></span>
+        </div>
+
+        <div id="chk-lang-note" class="dup-notice" hidden></div>
+
+        <div class="chk-block">
+          <div class="chk-block-head">
+            <span class="chk-label">Grammar check</span>
+            <span class="chk-legend" aria-hidden="true">
+              <span class="chk-leg-del">Wrong</span>
+              <span class="chk-leg-ins">Correct</span>
+            </span>
+          </div>
+          <p id="chk-diff" class="chk-diff" lang="en"></p>
+        </div>
+
+        <div class="chk-block">
+          <div class="chk-block-head">
+            <span class="chk-label">Corrected English</span>
+            <div class="row">
+              <button type="button" class="btn ghost small" id="chk-speak">Listen</button>
+              <button type="button" class="btn ghost small" id="chk-speak-slow">Slow</button>
+              <button type="button" class="btn ghost small" id="chk-copy">Copy</button>
+            </div>
+          </div>
+          <p id="chk-corrected" class="chk-corrected" lang="en"></p>
+        </div>
+
+        <div class="meaning chk-vi-box" lang="vi">
+          <span class="label">Tiếng Việt</span>
+          <p id="chk-vi" class="vi-main"></p>
+        </div>
+
+        <div id="chk-issues-wrap" class="chk-issues-wrap" hidden>
+          <h3>Details</h3>
+          <ul id="chk-issues" class="chk-issues"></ul>
+        </div>
+
+        <p class="chk-credit muted">Powered by <a href="https://languagetool.org" target="_blank" rel="noopener">LanguageTool</a></p>
+      </div>
+
+      <div class="panel" id="chk-history-panel">
+        <div class="chk-res-head">
+          <h2>Recent checks</h2>
+          <button type="button" class="btn ghost small" id="chk-history-clear" hidden>Clear all</button>
+        </div>
+        <ul id="chk-history" class="word-list chk-history"></ul>
+      </div>
+    </section>
+
+    <!-- CALLS CAPTION -->
+    <section id="view-captions" class="view" aria-labelledby="cap-title" hidden>
+      <div class="panel" id="cap-setup">
+        <h1 id="cap-title">Calls caption</h1>
+        <p class="hint">Live captions for calls and videos. Everything is logged until you press <b>End Session</b>.</p>
+        <div id="cap-support" class="alert" role="alert" hidden></div>
+        <form id="cap-form" class="cap-form" autocomplete="off">
+          <div class="field">
+            <label for="cap-name">Session name <span class="vi">(optional)</span></label>
+            <input id="cap-name" name="name" maxlength="80" placeholder="e.g. Call with Mr. Smith">
+          </div>
+          <fieldset>
+            <legend>Audio source</legend>
+            <label class="check"><input type="radio" name="source" value="display">
+              <span><b>Call or video audio</b> — browser tab (Meet, Teams web, YouTube) or entire screen (Zoom, Teams app)</span></label>
+            <label class="check"><input type="radio" name="source" value="device">
+              <span><b>Audio input device</b> — Stereo Mix, virtual audio cable, or microphone</span></label>
+            <div class="field" id="cap-device-field" hidden>
+              <label for="cap-device">Device</label>
+              <span class="input-row">
+                <select id="cap-device" name="device"></select>
+                <button type="button" class="btn ghost small" id="cap-device-refresh">Refresh</button>
+              </span>
+            </div>
+          </fieldset>
+          <div class="two">
+            <label>English accent
+              <select name="lang" id="cap-lang"></select>
+            </label>
+            <label class="check cap-vi-check"><input type="checkbox" name="vi"> Show Vietnamese translation</label>
+          </div>
+          <details class="cap-help">
+            <summary>How to share call audio</summary>
+            <ol>
+              <li>Press <b>Start live captions</b> and choose what to share.</li>
+              <li><b>Browser tab</b> (Meet, Teams web, YouTube): select the tab and keep <b>“Also share tab audio”</b> on.</li>
+              <li><b>Desktop app</b> (Telegram, Zoom, Teams): select <b>Entire screen</b> and turn on <b>“Also share system audio”</b> (or open the web app in a Chrome tab and share tab audio).</li>
+              <li><b>If you see “Could not start audio source”:</b> open Windows Sound (<code>mmsys.cpl</code>) → speaker/headset <b>Properties → Advanced</b> → uncheck <b>Exclusive Mode</b> and turn off audio enhancements.</li>
+              <li>Only shared audio is captioned — your microphone is not.</li>
+              <li>Use <b>Pop-out</b> or <b>Subtitle bar</b> to float captions over other apps.</li>
+            </ol>
+            <p class="muted">Requires Chrome or Edge 135+ and internet access.</p>
+          </details>
+          <button type="submit" class="btn primary big" id="cap-start">Start live captions</button>
+        </form>
+      </div>
+
+      <div class="panel" id="cap-viewer" hidden>
+        <div class="cap-head">
+          <div>
+            <h2 id="cap-session-title"></h2>
+            <p class="muted" id="cap-session-meta"></p>
+          </div>
+          <div class="row">
+            <span id="cap-meter" class="cap-meter" title="Incoming audio level" aria-hidden="true" hidden><span></span></span>
+            <span id="cap-status" class="cap-status"></span>
+          </div>
+        </div>
+        <div class="row cap-toolbar">
+          <span class="row" id="cap-live-tools">
+            <button type="button" class="btn ghost small" id="cap-pip-window" aria-pressed="false">Pop-out</button>
+            <button type="button" class="btn ghost small" id="cap-pip-subtitle" aria-pressed="false">Subtitle bar</button>
+            <button type="button" class="btn ghost small" id="cap-pause">Pause</button>
+          </span>
+          <label class="check"><input type="checkbox" id="cap-vi-toggle"> Vietnamese</label>
+          <span class="sep"></span>
+          <button type="button" class="btn ghost small" id="cap-copy">Copy</button>
+          <button type="button" class="btn ghost small" id="cap-download">Download</button>
+          <button type="button" class="btn danger small" id="cap-end">End Session</button>
+          <button type="button" class="btn primary small" id="cap-new">New session</button>
+        </div>
+        <p class="hint">Click a word or drag to select a phrase to save it to My Words.</p>
+        <div class="cap-log-wrap">
+          <div id="cap-log" class="cap-log" role="log" aria-label="Conversation log" lang="en" tabindex="0"></div>
+          <button type="button" class="btn primary small cap-jump" id="cap-jump" hidden>Latest ↓</button>
+        </div>
+      </div>
+
+      <div class="panel" id="cap-history-panel">
+        <h2>Past sessions</h2>
+        <ul id="cap-history" class="word-list cap-history"></ul>
+      </div>
+
+      <div id="cap-pick" class="pick-bar" hidden>
+        <div class="pick-text">
+          <div class="pick-head">
+            <b id="cap-pick-word" lang="en"></b>
+            <span id="cap-pick-existing" class="pick-badges" hidden></span>
+          </div>
+          <span id="cap-pick-vi" lang="vi"></span>
+        </div>
+        <div class="pick-actions">
+          <button type="button" class="icon-btn" id="cap-pick-speak" aria-label="Listen">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+          </button>
+          <button type="button" class="btn ghost small" id="cap-pick-edit" hidden>Edit</button>
+          <button type="button" class="btn ghost small" id="cap-pick-save">Save</button>
+          <button type="button" class="btn primary small" id="cap-pick-learn">Learn</button>
+          <button type="button" class="icon-btn" id="cap-pick-close" aria-label="Close">✕</button>
         </div>
       </div>
     </section>
@@ -138,7 +331,7 @@
   <!-- Edit word dialog -->
   <dialog id="edit-dialog" aria-labelledby="edit-title">
     <form method="dialog" id="edit-form" class="dialog-form" autocomplete="off" novalidate>
-      <h1 id="edit-title">Edit word <span class="vi">Sửa từ</span></h1>
+      <h1 id="edit-title">Edit word</h1>
       <div class="field">
         <label for="edit-word">English word or phrase <span aria-hidden="true">*</span></label>
         <input id="edit-word" name="word" required lang="en" autocapitalize="none" autocorrect="off" spellcheck="false"
@@ -146,14 +339,14 @@
         <div id="edit-dup-notice" class="dup-notice" hidden></div>
       </div>
       <div class="field">
-        <label for="edit-vi">Vietnamese meaning <span class="vi">Nghĩa tiếng Việt</span></label>
+        <label for="edit-vi">Vietnamese meaning</label>
         <span class="input-row">
           <input id="edit-vi" name="vi" lang="vi" autofocus>
-          <button type="button" class="btn ghost" id="edit-translate">Auto</button>
+          <button type="button" class="btn ghost small" id="edit-translate">Auto</button>
         </span>
       </div>
       <div class="field">
-        <label for="edit-alts">More meanings <span class="vi">Nghĩa khác</span></label>
+        <label for="edit-alts">More meanings</label>
         <input id="edit-alts" name="alts" lang="vi">
       </div>
       <div class="two">
@@ -180,30 +373,30 @@
   <!-- Settings dialog -->
   <dialog id="settings-dialog" closedby="any" aria-labelledby="settings-title">
     <form method="dialog" id="settings-form" class="dialog-form">
-      <h1 id="settings-title">Settings <span class="vi">Cài đặt</span></h1>
+      <h1 id="settings-title">Settings</h1>
       <fieldset>
-        <legend>Pronunciation · Phát âm</legend>
+        <legend>Pronunciation</legend>
         <label>Voice <select name="voiceURI" id="voice-select"></select></label>
         <label>Speed <span class="input-row"><input type="range" name="rate" min="0.5" max="1.3" step="0.05"><output id="rate-out"></output></span></label>
         <label class="check"><input type="checkbox" name="autoPlay"> Play pronunciation automatically</label>
-        <label class="check"><input type="checkbox" name="useRecordings"> Use real human recordings when available</label>
-        <button type="button" class="btn ghost small" id="voice-test">🔊 Test voice</button>
+        <label class="check"><input type="checkbox" name="useRecordings"> Use human recordings when available</label>
+        <button type="button" class="btn ghost small" id="voice-test">Test voice</button>
       </fieldset>
       <fieldset>
-        <legend>Typing test · Kiểm tra</legend>
-        <label class="check"><input type="checkbox" name="showLetters"> Show letter boxes (hint for word length)</label>
-        <label class="check"><input type="checkbox" name="audioInTest"> Allow listening during the test</label>
+        <legend>Typing test</legend>
+        <label class="check"><input type="checkbox" name="showLetters"> Show letter boxes</label>
+        <label class="check"><input type="checkbox" name="audioInTest"> Allow audio during test</label>
       </fieldset>
       <fieldset>
-        <legend>Your data · Dữ liệu</legend>
+        <legend>Data</legend>
         <div class="row">
-          <button type="button" class="btn ghost small" id="export-btn">⬇ Export backup</button>
-          <button type="button" class="btn ghost small" id="import-btn">⬆ Import backup</button>
+          <button type="button" class="btn ghost small" id="export-btn">Export backup</button>
+          <button type="button" class="btn ghost small" id="import-btn">Import backup</button>
           <button type="button" class="btn danger small" id="reset-btn">Reset progress</button>
         </div>
         <input type="file" id="import-input" accept=".json,application/json" hidden>
       </fieldset>
-      <div class="actions"><button value="close" class="btn primary">Done</button></div>
+      <div class="actions"><button type="submit" value="close" class="btn primary">Done</button></div>
     </form>
   </dialog>
 
@@ -212,5 +405,7 @@
   <script src="js/starter-words.js"></script>
   <script src="js/services.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/checker.js"></script>
+  <script src="js/captions.js"></script>
 </body>
 </html>
