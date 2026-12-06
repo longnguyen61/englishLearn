@@ -14,16 +14,23 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand"><span class="brand-mark" aria-hidden="true">W</span>WordBridge</div>
-      <nav class="tabs" aria-label="Main">
-        <button type="button" class="tab" data-view="study" aria-pressed="true">Learn</button>
-        <button type="button" class="tab" data-view="words" aria-pressed="false">Words</button>
-        <button type="button" class="tab" data-view="read" aria-pressed="false">Read</button>
-        <button type="button" class="tab" data-view="checker" aria-pressed="false">Checker</button>
-        <button type="button" class="tab" data-view="captions" aria-pressed="false">Captions</button>
+      <nav class="cat-tabs" aria-label="Categories">
+        <button type="button" class="cat-tab" data-cat="study" aria-pressed="true">Study</button>
+        <button type="button" class="cat-tab" data-cat="work" aria-pressed="false">Work</button>
       </nav>
       <button type="button" class="icon-btn" id="settings-btn" aria-label="Settings">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
+    </div>
+    <div class="subbar">
+      <nav class="tabs" aria-label="Sections">
+        <button type="button" class="tab" data-cat="study" data-view="study" aria-pressed="true">Learn</button>
+        <button type="button" class="tab" data-cat="study" data-view="phrases" aria-pressed="false">Phrases</button>
+        <button type="button" class="tab" data-cat="study" data-view="words" aria-pressed="false">Words</button>
+        <button type="button" class="tab" data-cat="study" data-view="read" aria-pressed="false">Read</button>
+        <button type="button" class="tab" data-cat="work" data-view="checker" aria-pressed="false" hidden>Checker</button>
+        <button type="button" class="tab" data-cat="work" data-view="captions" aria-pressed="false" hidden>Captions</button>
+      </nav>
     </div>
   </header>
 
@@ -31,6 +38,98 @@
     <!-- LEARN -->
     <section id="view-study" class="view" aria-label="Learn">
       <div id="study"></div>
+    </section>
+
+    <!-- PHRASES & SENTENCES -->
+    <section id="view-phrases" class="view" aria-label="Phrase and sentence learning" hidden>
+      <div class="subtabs" role="tablist" aria-label="Phrase and sentence views">
+        <button type="button" class="subtab" id="phr-tab-practice" role="tab" data-sub="practice" aria-selected="true" aria-controls="phr-panel-practice">Phrase &amp; Sentence Learning</button>
+        <button type="button" class="subtab" id="phr-tab-structures" role="tab" data-sub="structures" aria-selected="false" aria-controls="phr-panel-structures">Common English Sentence Structures</button>
+      </div>
+
+      <!-- Child 1: Phrase & Sentence Learning -->
+      <div id="phr-panel-practice" role="tabpanel" aria-labelledby="phr-tab-practice">
+        <div id="phr-study"></div>
+
+        <div id="phr-manage">
+          <div class="panel">
+            <div class="phr-manage-head">
+              <h2>Add or import phrases &amp; sentences</h2>
+              <div class="row">
+                <button type="button" class="btn ghost small" id="phr-import-file-btn">Import file</button>
+                <button type="button" class="btn ghost small" id="phr-bulk-toggle" aria-expanded="false" aria-controls="phr-bulk-form">Bulk paste</button>
+              </div>
+              <input type="file" id="phr-file-input" hidden
+                     accept=".txt,.csv,.pdf,.docx,text/plain,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+            </div>
+
+            <form id="phr-add-form" class="add-form" autocomplete="off" novalidate>
+              <div class="field">
+                <label for="phr-add-en">English phrase or sentence <span aria-hidden="true">*</span></label>
+                <input id="phr-add-en" name="text" lang="en" required placeholder="e.g. I look forward to meeting you.">
+              </div>
+              <div class="add-row">
+                <div class="field">
+                  <label for="phr-add-vi">Vietnamese meaning <span class="vi">(optional)</span></label>
+                  <span class="input-row">
+                    <input id="phr-add-vi" name="vi" lang="vi" placeholder="Auto-translate if blank">
+                    <button type="button" class="btn ghost small" id="phr-add-translate">Translate</button>
+                  </span>
+                </div>
+                <div class="field">
+                  <label for="phr-add-word">Focus word / tag <span class="vi">(optional)</span></label>
+                  <input id="phr-add-word" name="focus" lang="en" placeholder="e.g. look forward to">
+                </div>
+              </div>
+              <button type="submit" class="btn primary" id="phr-add-submit">Add phrase / sentence</button>
+            </form>
+
+            <form id="phr-bulk-form" class="paste-form phr-bulk" hidden>
+              <label for="phr-bulk-text">Paste English phrases or sentences</label>
+              <span class="hint">One per line (or paste a paragraph). Optional Vietnamese meaning after <code>|</code> or a tab, e.g. <code>How are you? | Bạn khỏe không?</code></span>
+              <textarea id="phr-bulk-text" rows="5" lang="en" required placeholder="How much is this shirt? | Cái áo này bao nhiêu tiền?&#10;I want to practice speaking English every day."></textarea>
+              <div class="row">
+                <button type="submit" class="btn primary small">Import all</button>
+                <button type="button" class="btn ghost small" id="phr-bulk-cancel">Cancel</button>
+              </div>
+            </form>
+            <p class="muted" id="phr-import-status" role="status"></p>
+          </div>
+
+          <div class="panel">
+            <div class="phr-manage-head">
+              <h2>Imported &amp; saved items</h2>
+              <button type="button" class="btn primary small" id="phr-study-imported">Study these</button>
+            </div>
+            <search class="phr-list-tools">
+              <input type="search" id="phr-search" name="q" placeholder="Search phrases &amp; sentences…" aria-label="Search phrases and sentences"
+                     autocapitalize="none" autocorrect="off" spellcheck="false">
+              <select id="phr-src-filter" aria-label="Filter by source">
+                <option value="all">All sources</option>
+                <option value="imported">Imported / added by me</option>
+                <option value="word-example">From My Words (examples)</option>
+                <option value="word-phrase">From My Words (phrases)</option>
+              </select>
+            </search>
+            <p class="muted" id="phr-list-count"></p>
+            <ul id="phr-list" class="word-list"></ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Child 2: Common English Sentence Structures (static reference) -->
+      <div id="phr-panel-structures" role="tabpanel" aria-labelledby="phr-tab-structures" hidden>
+        <div class="panel">
+          <div class="struct-head">
+            <div>
+              <h2>Common English Sentence Structures</h2>
+              <p class="hint">Static quick-reference guide — open anytime while learning or via the <b>Structures hint</b> button on any card.</p>
+            </div>
+            <button type="button" class="btn ghost small" id="phr-back-practice">Back to practice</button>
+          </div>
+          <div id="structures-inline"></div>
+        </div>
+      </div>
     </section>
 
     <!-- MY WORDS -->
@@ -400,11 +499,30 @@
     </form>
   </dialog>
 
+  <!-- Sentence Structures quick-hint dialog -->
+  <dialog id="structures-dialog" class="struct-dialog" closedby="any" aria-labelledby="structures-dialog-title">
+    <div class="struct-dialog-inner">
+      <div class="struct-dialog-head">
+        <h1 id="structures-dialog-title">Common English Sentence Structures</h1>
+        <form method="dialog">
+          <button type="submit" value="close" class="icon-btn" aria-label="Close sentence structures" autofocus>✕</button>
+        </form>
+      </div>
+      <div id="structures-modal-body" class="struct-dialog-body"></div>
+      <div class="struct-dialog-foot">
+        <form method="dialog">
+          <button type="submit" value="close" class="btn primary small">Back to card</button>
+        </form>
+      </div>
+    </div>
+  </dialog>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="js/starter-words.js"></script>
   <script src="js/services.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/phrases.js"></script>
   <script src="js/checker.js"></script>
   <script src="js/captions.js"></script>
 </body>

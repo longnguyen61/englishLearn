@@ -41,7 +41,8 @@
     edit: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
     trash: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>',
     copy: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
-    download: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>'
+    download: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+    mic: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/></svg>'
   };
 
   const FILTERS = {
@@ -135,12 +136,24 @@
   }
   const speakWord = (w, slow = false) => w && speakText(w.word, slow, w.audio);
 
-  /* ---------------- Views ---------------- */
+  /* ---------------- Views & Categories ---------------- */
+  const VIEW_CAT = {
+    study: 'study', phrases: 'study', words: 'study', read: 'study',
+    checker: 'work', captions: 'work'
+  };
+  const lastViewInCat = { study: 'study', work: 'checker' };
+
   function showView(name, opts = {}) {
+    const cat = VIEW_CAT[name] || 'study';
     state.view = name;
-    $$('.tab').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === name)));
+    lastViewInCat[cat] = name;
+    $$('.cat-tab').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cat === cat)));
+    $$('.tab').forEach((b) => {
+      b.hidden = b.dataset.cat !== cat;
+      b.setAttribute('aria-pressed', String(b.dataset.view === name));
+    });
     $$('.view').forEach((v) => { v.hidden = v.id !== `view-${name}`; });
-    if (name !== 'study') Speech.stop();
+    if (name !== 'study') { Speech.stop(); stopPronunciation(true); }
     if (name === 'study') renderStudy(opts);
     if (name === 'words') renderWords();
     if (name === 'read') renderReader();
@@ -148,6 +161,11 @@
     window.scrollTo({ top: 0 });
   }
 
+  $$('.cat-tab').forEach((b) => b.addEventListener('click', () => {
+    const cat = b.dataset.cat;
+    if (VIEW_CAT[state.view] === cat) return;
+    showView(lastViewInCat[cat] || (cat === 'work' ? 'checker' : 'study'));
+  }));
   $$('.tab').forEach((b) => b.addEventListener('click', () => showView(b.dataset.view)));
 
   /* =========================================================
@@ -161,6 +179,7 @@
 
   function startSession(ids, label = '') {
     if (!ids.length) { toast('There are no words to study here yet.'); return; }
+    stopPronunciation(true);
     state.session = { queue: ids, index: 0, label, stats: { correct: 0, firstTry: 0, relearned: 0 }, ...freshCard() };
     showView('study', { speak: true });
   }
@@ -174,6 +193,7 @@
   }
 
   function nextCard() {
+    stopPronunciation(true);
     const s = state.session;
     s.index++;
     Object.assign(s, freshCard());
@@ -287,11 +307,451 @@
       </div>`;
   }
 
-  function audioButtons() {
+  /* ---------------- Pronunciation check (Web Speech Recognition) ---------------- */
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const MAX_PRON_LOG = 50;
+  const pron = {
+    rec: null, active: false, wordId: null,
+    status: 'idle', // 'idle' | 'listening' | 'result' | 'error'
+    interim: '', message: '', log: [], matched: false,
+    seq: 0, newSeq: 0,
+    stream: null, audioCtx: null, analyser: null, meterRaf: 0, meterReqId: 0
+  };
+
+  function fmtPronTime() {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, '0');
+    return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  }
+
+  function setPronMeter(level) {
+    const meter = $('#pron-meter');
+    if (!meter) return;
+    const clamped = Math.max(0, Math.min(1, level));
+    meter.style.setProperty('--lvl', clamped.toFixed(3));
+    meter.classList.toggle('hot', clamped > 0.08);
+  }
+
+  function stopPronMeter() {
+    pron.meterReqId++;
+    if (pron.meterRaf) { cancelAnimationFrame(pron.meterRaf); pron.meterRaf = 0; }
+    pron.analyser = null;
+    if (pron.audioCtx) {
+      try { pron.audioCtx.close(); } catch { /* ignore */ }
+      pron.audioCtx = null;
+    }
+    if (pron.stream) {
+      for (const t of pron.stream.getTracks()) { try { t.stop(); } catch { /* ignore */ } }
+      pron.stream = null;
+    }
+    setPronMeter(0);
+  }
+
+  function startPronMeter(rec) {
+    stopPronMeter();
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!navigator.mediaDevices?.getUserMedia || !AC) return;
+    const reqId = ++pron.meterReqId;
+    navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
+      if (!pron.active || pron.rec !== rec || pron.meterReqId !== reqId) {
+        for (const t of stream.getTracks()) { try { t.stop(); } catch { /* ignore */ } }
+        return;
+      }
+      try {
+        const ctx = new AC();
+        const src = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.5;
+        src.connect(analyser);
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+        pron.stream = stream;
+        pron.audioCtx = ctx;
+        pron.analyser = analyser;
+
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        let smooth = 0;
+        const tick = () => {
+          if (!pron.active || !pron.analyser) { setPronMeter(0); return; }
+          pron.analyser.getByteTimeDomainData(data);
+          let sum = 0;
+          for (let i = 0; i < data.length; i++) {
+            const v = (data[i] - 128) / 128;
+            sum += v * v;
+          }
+          const raw = Math.min(1, Math.sqrt(sum / data.length) * 5.5);
+          smooth = raw > smooth ? raw : smooth * 0.78 + raw * 0.22;
+          setPronMeter(smooth < 0.015 ? 0 : smooth);
+          pron.meterRaf = requestAnimationFrame(tick);
+        };
+        pron.meterRaf = requestAnimationFrame(tick);
+      } catch {
+        for (const t of stream.getTracks()) { try { t.stop(); } catch { /* ignore */ } }
+      }
+    }).catch(() => { /* Meter is optional; SpeechRecognition still works without it. */ });
+  }
+
+  function pronLang() {
+    const voice = Speech.pickVoice(state.settings.voiceURI);
+    return (voice?.lang || 'en-US').replace('_', '-');
+  }
+
+  function editDistance(a, b) {
+    if (a === b) return 0;
+    if (!a.length) return b.length;
+    if (!b.length) return a.length;
+    const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      let diag = prev[0];
+      prev[0] = i;
+      for (let j = 1; j <= b.length; j++) {
+        const temp = prev[j];
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        prev[j] = Math.min(prev[j] + 1, prev[j - 1] + 1, diag + cost);
+        diag = temp;
+      }
+    }
+    return prev[b.length];
+  }
+
+  function similarity(a, b) {
+    if (!a && !b) return 1;
+    if (!a || !b) return 0;
+    return 1 - editDistance(a, b) / Math.max(a.length, b.length);
+  }
+
+  const pronTokens = (s) => normalize(s).replace(/[^\p{L}\p{N}\s']/gu, ' ').split(/\s+/).filter(Boolean);
+
+  function scoreTranscript(target, heard) {
+    const tNorm = normalize(target);
+    const aNorm = normalize(heard);
+    if (!tNorm || !aNorm) return 0;
+    if (aNorm === tNorm) return 1;
+    if (new RegExp(`(?:^|\\s)${reEsc(tNorm)}(?:$|\\s)`, 'i').test(aNorm)) return 0.95;
+
+    const tWords = pronTokens(tNorm);
+    const aWords = pronTokens(aNorm);
+    if (!tWords.length || !aWords.length) return similarity(tNorm, aNorm);
+
+    if (tWords.length === 1) {
+      const tw = tWords[0];
+      let best = similarity(tw, aWords.join(''));
+      for (const aw of aWords) best = Math.max(best, similarity(tw, aw));
+      return best;
+    }
+
+    let sum = 0;
+    for (const tw of tWords) {
+      let best = 0;
+      for (const aw of aWords) best = Math.max(best, similarity(tw, aw));
+      sum += best;
+    }
+    return Math.min(similarity(tNorm, aNorm), sum / tWords.length) * 0.5 +
+      Math.max(similarity(tNorm, aNorm), sum / tWords.length) * 0.5;
+  }
+
+  function evaluatePronunciation(target, heard) {
+    const score = scoreTranscript(target, heard);
+    if (score >= 0.85) return { grade: 'ok', message: 'Sounds good!' };
+    if (score >= 0.6) return { grade: 'warn', message: 'Close — try again' };
+    return { grade: 'bad', message: 'Not quite — try again' };
+  }
+
+  function pronButtonHTML() {
+    const listening = pron.active && pron.wordId === currentWord()?.id;
+    return `<button type="button" class="btn audio small pron-btn${listening ? ' listening' : ''}" data-act="pronounce" aria-pressed="${listening}">${ICON.mic} ${listening ? 'Stop' : 'Pronounce'}</button>`;
+  }
+
+  function pronItemHTML(item, isNew = false) {
+    const label = item.grade === 'ok' ? 'Correct' : item.grade === 'warn' ? 'Close' : 'Try again';
+    return `
+      <li class="pron-log-item ${esc(item.grade)}${isNew ? ' is-new' : ''}" data-seq="${item.seq}">
+        <span class="pron-seq" aria-hidden="true">#${item.seq}</span>
+        <span class="pron-heard" lang="en">${esc(item.heard)}</span>
+        <span class="pron-item-meta">
+          <time class="pron-time">${esc(item.time)}</time>
+          <span class="badge pron-badge ${esc(item.grade)}">${esc(label)}</span>
+        </span>
+      </li>`;
+  }
+
+  function pronPanelHTML(w) {
+    if (!w || pron.wordId !== w.id || (pron.status === 'idle' && !pron.log.length)) return '';
+    const last = pron.log[pron.log.length - 1];
+    const listening = pron.status === 'listening';
+    const boxTone = listening ? 'listening' : (pron.matched ? 'ok' : (pron.status === 'error' ? 'bad' : (last?.grade || '')));
+    const liveMode = listening ? 'off' : 'polite';
+
+    const head = listening
+      ? `<div class="pron-head">
+           <span class="pron-status"><span class="pron-dot" aria-hidden="true"></span><span id="pron-status-text">${pron.log.length ? `Listening… try again (${pron.log.length})` : 'Listening… say the word'}</span></span>
+           <span class="pron-meter-wrap" aria-hidden="true" title="Microphone input level">
+             <span class="pron-meter-label">Mic</span>
+             <span id="pron-meter" class="pron-meter"><span></span></span>
+           </span>
+         </div>`
+      : last
+        ? `<div class="pron-head">
+             <span class="pron-label">You said · ${plural(pron.log.length, 'attempt', 'attempts')}</span>
+             <span class="badge pron-badge ${esc(last.grade)}">${esc(last.message)}</span>
+           </div>`
+        : '';
+
+    const logHTML = `
+      <ol id="pron-log" class="pron-log" role="list" aria-label="Pronunciation attempts"${pron.log.length ? '' : ' hidden'}>
+        ${pron.log.map((item) => pronItemHTML(item, item.seq === pron.newSeq)).join('')}
+      </ol>`;
+
+    const interimHTML = `
+      <div id="pron-interim" class="pron-interim"${listening && pron.interim ? '' : ' hidden'}>
+        <span class="pron-interim-tag">Hearing</span>
+        <span id="pron-interim-text" class="pron-heard interim" lang="en">${esc(pron.interim)}</span>
+      </div>`;
+
+    const errHTML = pron.status === 'error' && pron.message
+      ? `<p class="pron-msg">${esc(pron.message)}</p>`
+      : '';
+
+    return `
+      <div id="pron-box" class="pron-box ${esc(boxTone)}"${liveMode === 'polite' ? ' role="status"' : ''} aria-live="${liveMode}">
+        ${head}
+        ${logHTML}
+        ${interimHTML}
+        ${errHTML}
+      </div>`;
+  }
+
+  function updatePronUI(opts = {}) {
+    const w = currentWord();
+    if (!w || state.view !== 'study') return;
+    const btn = $('#study [data-act="pronounce"]');
+    if (btn) {
+      const listening = pron.active && pron.wordId === w.id;
+      btn.classList.toggle('listening', listening);
+      btn.setAttribute('aria-pressed', String(listening));
+      btn.innerHTML = `${ICON.mic} ${listening ? 'Stop' : 'Pronounce'}`;
+    }
+    const slot = $('#pron-slot');
+    if (!slot) return;
+
+    const existingBox = $('#pron-box', slot);
+    // Incremental update while listening so the live volume bar never flickers
+    // and only the newly received attempt plays its arrival animation.
+    if (pron.status === 'listening' && existingBox?.classList.contains('listening')) {
+      if (opts.appended) {
+        const logEl = $('#pron-log', existingBox);
+        if (logEl) {
+          logEl.hidden = false;
+          logEl.insertAdjacentHTML('beforeend', pronItemHTML(opts.appended, true));
+          while (logEl.children.length > MAX_PRON_LOG) logEl.firstElementChild.remove();
+          logEl.scrollTop = logEl.scrollHeight;
+        }
+        const stEl = $('#pron-status-text', existingBox);
+        if (stEl) stEl.textContent = `Listening… try again (${pron.log.length})`;
+        pron.newSeq = 0;
+      }
+      const interimWrap = $('#pron-interim', existingBox);
+      const interimText = $('#pron-interim-text', existingBox);
+      if (interimWrap && interimText) {
+        interimWrap.hidden = !pron.interim;
+        interimText.textContent = pron.interim;
+      }
+      return;
+    }
+
+    slot.innerHTML = pronPanelHTML(w);
+    pron.newSeq = 0;
+    const logEl = $('#pron-log', slot);
+    if (logEl) logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function stopPronunciation(clear = false) {
+    stopPronMeter();
+    const rec = pron.rec;
+    pron.rec = null;
+    pron.active = false;
+    if (rec) {
+      rec.onstart = rec.onsoundstart = rec.onsoundend = rec.onresult = rec.onerror = rec.onend = null;
+      try { rec.abort(); } catch { /* ignore */ }
+    }
+    if (clear) {
+      Object.assign(pron, { wordId: null, status: 'idle', interim: '', message: '', log: [], matched: false, seq: 0, newSeq: 0 });
+    } else if (pron.status === 'listening') {
+      Object.assign(pron, { status: pron.log.length ? 'result' : 'idle', interim: '' });
+    }
+    updatePronUI();
+  }
+
+  function recordPronAttempt(w, rawTranscript) {
+    const heard = String(rawTranscript || '').trim();
+    if (!heard) return null;
+    const { grade, message } = evaluatePronunciation(w.word, heard);
+    const entry = { seq: ++pron.seq, time: fmtPronTime(), heard, grade, message };
+    pron.log.push(entry);
+    if (pron.log.length > MAX_PRON_LOG) pron.log.shift();
+    pron.newSeq = entry.seq;
+    pron.interim = '';
+    if (grade === 'ok') {
+      pron.matched = true;
+      stopPronMeter();
+      const rec = pron.rec;
+      pron.rec = null;
+      pron.active = false;
+      pron.status = 'result';
+      if (rec) {
+        rec.onstart = rec.onsoundstart = rec.onsoundend = rec.onresult = rec.onerror = rec.onend = null;
+        try { rec.stop(); } catch { /* ignore */ }
+      }
+    }
+    return entry;
+  }
+
+  function startPronunciation(w) {
+    if (!w) return;
+    if (!SpeechRec) {
+      Object.assign(pron, {
+        wordId: w.id, status: 'error', interim: '', log: [], matched: false, seq: 0, newSeq: 0,
+        message: 'Pronunciation check is not supported in this browser. Try Chrome, Edge, or Safari.'
+      });
+      updatePronUI();
+      return;
+    }
+    Speech.stop();
+    const keepLog = pron.wordId === w.id && !pron.matched;
+    stopPronunciation(!keepLog);
+
+    const rec = new SpeechRec();
+    rec.lang = pronLang();
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+
+    let processedIndex = 0;
+    let lastInterim = '';
+
+    pron.rec = rec;
+    pron.active = true;
+    pron.wordId = w.id;
+    pron.status = 'listening';
+    pron.interim = '';
+    pron.message = '';
+    if (!keepLog) {
+      pron.log = [];
+      pron.matched = false;
+      pron.seq = 0;
+      pron.newSeq = 0;
+    }
+    updatePronUI();
+
+    rec.onstart = () => {
+      if (pron.rec !== rec) return;
+      startPronMeter(rec);
+    };
+    // Fallback visual bounce on the meter if getUserMedia/AudioContext isn't active
+    rec.onsoundstart = () => { if (pron.rec === rec && !pron.analyser) setPronMeter(0.45); };
+    rec.onsoundend = () => { if (pron.rec === rec && !pron.analyser) setPronMeter(0); };
+
+    rec.onresult = (e) => {
+      if (pron.rec !== rec) return;
+      for (let i = Math.max(processedIndex, e.resultIndex); i < e.results.length; i++) {
+        const res = e.results[i];
+        if (!res?.isFinal) continue;
+        processedIndex = i + 1;
+        lastInterim = '';
+        const heard = res[0]?.transcript?.trim() || '';
+        const entry = recordPronAttempt(w, heard);
+        if (entry) {
+          if (entry.grade === 'ok') { updatePronUI(); return; }
+          updatePronUI({ appended: entry });
+        }
+      }
+      let interim = '';
+      for (let i = processedIndex; i < e.results.length; i++) {
+        if (!e.results[i]?.isFinal) interim += e.results[i][0]?.transcript || '';
+      }
+      lastInterim = interim.trim();
+      pron.interim = lastInterim;
+      if (lastInterim && !pron.analyser) setPronMeter(0.65);
+      updatePronUI({ interimOnly: true });
+    };
+
+    rec.onerror = (e) => {
+      if (pron.rec !== rec) return;
+      if (e.error === 'aborted') return;
+      const messages = {
+        'not-allowed': 'Microphone access was blocked. Allow microphone permission in your browser and try again.',
+        'service-not-allowed': 'Speech recognition permission was blocked by the browser.',
+        'audio-capture': 'No microphone was found. Check your audio input device and try again.',
+        'no-speech': 'No speech detected — tap Pronounce and speak clearly.',
+        network: 'Speech recognition needs an internet connection.'
+      };
+      stopPronMeter();
+      rec.onstart = rec.onsoundstart = rec.onsoundend = rec.onresult = rec.onerror = rec.onend = null;
+      pron.active = false;
+      pron.rec = null;
+      pron.interim = '';
+      if (e.error === 'no-speech' && pron.log.length) {
+        pron.status = 'result';
+        pron.message = '';
+      } else {
+        pron.status = 'error';
+        pron.message = messages[e.error] || `Could not check pronunciation (${e.error}).`;
+      }
+      updatePronUI();
+    };
+
+    rec.onend = () => {
+      if (pron.rec !== rec) return;
+      if (lastInterim) {
+        const entry = recordPronAttempt(w, lastInterim);
+        lastInterim = '';
+        if (entry?.grade === 'ok') { updatePronUI(); return; }
+      }
+      stopPronMeter();
+      pron.active = false;
+      pron.rec = null;
+      pron.interim = '';
+      if (pron.log.length) {
+        pron.status = 'result';
+        pron.message = '';
+      } else {
+        pron.status = 'error';
+        pron.message = 'No speech detected — tap Pronounce and speak clearly.';
+      }
+      updatePronUI();
+    };
+
+    try {
+      rec.start();
+    } catch {
+      stopPronMeter();
+      Object.assign(pron, {
+        active: false, rec: null, wordId: w.id, status: 'error', interim: '',
+        message: 'Could not start the microphone. Please try again.'
+      });
+      updatePronUI();
+    }
+  }
+
+  function togglePronunciation(w) {
+    if (!w) return;
+    if (pron.active && pron.wordId === w.id) {
+      if (pron.interim && pron.rec) {
+        try { pron.rec.stop(); } catch { stopPronunciation(false); }
+      } else {
+        stopPronunciation(false);
+      }
+      return;
+    }
+    startPronunciation(w);
+  }
+
+  function audioButtons(withPron = false) {
     return `
       <div class="row center">
         <button type="button" class="btn audio small" data-act="speak">${ICON.speak} Listen</button>
         <button type="button" class="btn audio small" data-act="speak-slow">Slow</button>
+        ${withPron ? pronButtonHTML() : ''}
       </div>`;
   }
 
@@ -327,7 +787,8 @@
           ${s.relearn ? `<div class="alert" role="alert">Out of tries (${MAX_TRIES}). Review this word and test again.</div>` : ''}
           <h2 class="word" lang="en">${esc(w.word)}</h2>
           <p class="sub">${sub || '&nbsp;'}</p>
-          ${audioButtons()}
+          ${audioButtons(true)}
+          <div id="pron-slot">${pronPanelHTML(w)}</div>
           ${meaningHTML(w)}
           ${w.def ? `<p class="def"><b>Definition:</b> ${esc(w.def)}</p>` : ''}
           ${exampleHTML(w, false)}
@@ -376,7 +837,8 @@
           ${s.first ? 'First try' : `Correct in ${plural(s.usedTries, 'try', 'tries')}`}
           · <span class="badge ${w.status}">${STATUS[w.status]}</span>
         </p>
-        ${audioButtons()}
+        ${audioButtons(true)}
+        <div id="pron-slot">${pronPanelHTML(w)}</div>
         <div class="actions center">
           <button type="button" class="btn primary big" data-act="next" data-autofocus>${isLast ? 'Finish' : 'Next word'}</button>
         </div>
@@ -495,11 +957,13 @@
     const s = state.session;
     const w = currentWord();
     switch (btn.dataset.act) {
-      case 'speak': speakWord(w); break;
-      case 'speak-slow': speakWord(w, true); break;
-      case 'speak-example': speakText(w?.example); break;
+      case 'speak': stopPronunciation(false); speakWord(w); break;
+      case 'speak-slow': stopPronunciation(false); speakWord(w, true); break;
+      case 'speak-example': stopPronunciation(false); speakText(w?.example); break;
+      case 'pronounce': togglePronunciation(w); break;
       case 'test':
         Speech.stop();
+        stopPronunciation(true);
         Object.assign(s, { phase: 'test', tries: MAX_TRIES, wrong: [], feedback: '', relearn: false });
         renderStudy();
         break;
@@ -511,10 +975,11 @@
       case 'next':
         nextCard();
         break;
-      case 'edit': openEdit(w.id); break;
+      case 'edit': stopPronunciation(false); openEdit(w.id); break;
       case 'quit':
       case 'home':
         Speech.stop();
+        stopPronunciation(true);
         state.session = null;
         renderStudy();
         break;
